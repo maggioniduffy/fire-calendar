@@ -10,7 +10,7 @@ import pandas as pd
 from pydantic import field_validator, model_validator
 
 from firecal.stages.calendar.area import ARG_BBOX, CircleArea, PolygonArea, bbox, describe
-from firecal.stages.calendar.export import DETECTIONS_NOTE, _detections
+from firecal.stages.calendar.export import DETECTIONS_NOTE, FIRMS_SOURCE, _detections
 from firecal.stages.calendar.matrix import calendar_matrix
 from firecal.stages.calendar.service import (
     CalendarRequest,
@@ -276,7 +276,7 @@ def detections_payload(store: SeriesStore, req: DetectionsRequest, detections_di
     if kind == "month":
         return clean(
             {
-                "meta": {**meta(store), "source": "NASA FIRMS (MODIS, VIIRS S-NPP, VIIRS NOAA-20)"},
+                "meta": {**meta(store), "source": FIRMS_SOURCE},
                 "month": fmt_ym(r.start),
                 "bbox": list(win) if win else None,
                 "points": pts,
@@ -288,7 +288,7 @@ def detections_payload(store: SeriesStore, req: DetectionsRequest, detections_di
         )
     return clean(
         {
-            "meta": {**meta(store), "source": "NASA FIRMS (MODIS, VIIRS S-NPP, VIIRS NOAA-20)"},
+            "meta": {**meta(store), "source": FIRMS_SOURCE},
             "bbox": list(win) if win else None,
             "points": pts,
             "total": n,

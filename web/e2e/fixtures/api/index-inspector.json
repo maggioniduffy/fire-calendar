@@ -21,7 +21,7 @@
     "content-disposition": "attachment; filename=\"firecal_detections_viirs_eq_2005-01_2016-12.csv\"",
     "x-firecal-calibration": "n/a",
     "x-firecal-period": "2005-01-01/2016-12-31",
-    "x-firecal-source": "NASA FIRMS (MODIS, VIIRS S-NPP, VIIRS NOAA-20); phase-1 filters applied"
+    "x-firecal-source": "NASA FIRMS (MODIS, VIIRS S-NPP, VIIRS NOAA-20); recent months may be near real time (provisional); phase-1 filters applied"
    },
    "status": 200
   },
