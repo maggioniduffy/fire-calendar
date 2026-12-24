@@ -40,6 +40,8 @@
   min-height: 0;
   flex: 1;
   overflow: auto;
+  /* Room for the ring of a chosen month in the last column. */
+  padding-right: 4px;
 }
 
 /* Rows are `display: contents` so every cell lands in one CSS grid (roles stay on the elements). */
@@ -87,6 +89,11 @@
 /* Hidden text only: the header itself (and its full name) stays in the accessibility tree. */
 .cal-coltext:not([data-labelled="true"]),
 .cal-rowtext:not([data-labelled="true"]) {
+  visibility: hidden;
+}
+
+/* A year label cut by the pinned column or the right edge (narrow screens) would read as another number. */
+.cal-coltext[data-cut="true"] {
   visibility: hidden;
 }
 

@@ -85,6 +85,29 @@ export function CalendarGrid({ grid, mode, scale, enso, selected, onSelect, mapP
     return () => ro.disconnect();
   }, [selected, nYears]);
 
+  // Year labels cut by the sideways scroll are hidden; runs after every render and on scroll or resize.
+  useLayoutEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const mark = () => {
+      const view = el.getBoundingClientRect();
+      const start = view.left + (el.querySelector(".cal-corner")?.getBoundingClientRect().width ?? 0);
+      const scrolls = el.scrollWidth > el.clientWidth;
+      for (const text of el.querySelectorAll<HTMLElement>(".cal-coltext")) {
+        const box = text.getBoundingClientRect();
+        text.dataset.cut = String(scrolls && (box.left < start - 0.5 || box.right > view.right + 0.5));
+      }
+    };
+    mark();
+    el.addEventListener("scroll", mark, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(mark);
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", mark);
+      ro?.disconnect();
+    };
+  });
+
   const num = (v: number) => formatNumber(v, lang);
   const label = (c: CalendarCell) => `${monthName(lang, c.month)} ${c.year}`;
   const roving = focusYm && grid.cells.has(focusYm) ? focusYm : selected ?? ymKey(grid.years[0], 1);

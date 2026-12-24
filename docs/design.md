@@ -47,16 +47,18 @@ row of the center card. No section navigation.
   (`--relief-0..3`) and `--water`; hot spots as `--accent` marks with a `--casing` outline. Top right, an overlay
   card with the chosen month in 20 px mono (a range or season label in 16 px) and below it a 12 px `--text-muted`
   line ("N focos en el área", i.e. "N hot spots in the area"). Bottom left, the legend, without a border. Below
-  560 px of map width (container query) neither lies over the map: the month is a row above it and the legend a
-  block below it. The area is fitted clear of whatever lies on the canvas, the basemap attribution included, and
+  560 px of map width (container query) neither lies over the map: the count is a row above it and the legend a
+  block below it; in single-month mode that row does not repeat the stepper's month (kept for screen readers), in
+  range and season mode it shows the label ("1 month" in the singular). The area is fitted clear of whatever lies on the canvas, the basemap attribution included, and
   is fitted again on resize until the user pans or zooms. The attribution is always fully visible.
 - **Row of cards** below the map:
-  - **Inspector** (`1 1 300px`), in this order: `h2` "Area · month" with the series' date range in `--text-muted`;
+  - **Inspector** (`1 1 300px`), in this order: `h2` "Area · month" (no date range under it: the source line gives the period);
     the provisional flag and note when they apply; the figure of the month in 28 px mono with its "estimated" flag
-    beside it (in the Reported view the two per-sensor counts share that place); anomaly (percentile), median of the
-    month and most active month in 28 px rows, label left and mono value right, never breaking inside a unit; a
+    beside it (in the Reported view the two per-sensor counts share that place); anomaly ("+13 % · p80"), median of the
+    month and most active month (short month name) in 28 px rows, label left and mono value right, never breaking
+    inside a unit and never leaving the "·" at the end of a line; a
     short source and period line that is always visible; a "Fuente y método" ("Source and method") disclosure (44 px
-    summary) with the full source text, source level, data period and calibration version; then the estimated,
+    summary) with the full source text, source level, data period and calibration version; then the estimated (see "Estimated values"),
     drift, early VIIRS-eq, reported and unverified-band notes, always outside the disclosure; downloads.
   - **Calendar** (`1.6 1 420px`): one sentence with the main finding on top; the year × month heatmap; and the
     chart of the series against the climatology: bars in `--text`, p25–p75 band in `--secondary` at 0.55 opacity
@@ -75,7 +77,7 @@ Dashboard shows the selected area as a grid of chart cards on `--raised`, built 
 `/stats` payloads:
 
 - A headline total for the period (`key_figures.total`, no decimals), the cell count and, when it applies, the note that
-  VIIRS-eq / MODIS-eq months are estimated from the other sensor.
+  VIIRS-eq / MODIS-eq months are estimated from another sensor or satellite.
 - Harmonized monthly series with its uncertainty band (always labelled "unverified" for arbitrary areas) and the
   per-sensor reported series; estimated months are dashed. Total per year (partial years drawn lighter).
   Seasonality: the p10–p90 range (wide, light) and the "normal" band p25–p75 (narrower, on top; `--secondary` at 0.55
@@ -94,10 +96,23 @@ Dashboard shows the selected area as a grid of chart cards on `--raised`, built 
 ### Calendar
 
 - Labels never collide: when rows are short only every 2nd or 3rd month is labelled (from January); year labels
-  stay at least their own width apart and the last year is kept. Row and column headers keep their full names.
+  stay at least their own width apart and the last year is kept; a year label cut by the pinned column or the edge
+  of a sideways-scrolled grid is hidden. Row and column headers keep their full names.
 - The tooltip is fixed to the window (above the cell, else below), so no scroll container clips it.
 - On phones the grid scrolls sideways, the month labels stay pinned and the chosen month is brought into view by
   scrolling the grid only (no animation under reduced motion).
+
+### Estimated values
+
+Three cases, told apart by `estimateCase` (`web/src/state/monthStatus.ts`), each with its own inspector note:
+
+- VIIRS-eq from MODIS (no VIIRS exists): the payload's note.
+- VIIRS-eq from NOAA-20 / NOAA-21 moved to the S-NPP scale (S-NPP has no complete month): own note. The reported
+  VIIRS figure is then that scaled count, so it is also marked "estimated" in the Reported view and in the monthly
+  chart readout.
+- MODIS-eq from VIIRS (no complete MODIS month): own note.
+
+General texts (map legend, Dashboard total) say "another sensor or satellite".
 
 ## Surfaces
 
@@ -168,7 +183,7 @@ thousands, in both languages. Google Fonts in
 
 ## Narrow screens
 
-On screens up to 800 px the header is in the flow and the left panel is a drawer. The cards stack below the map and
+On screens up to 800 px the header is in the flow (title left-aligned beside the flame, 12 px, one line at 390 px) and the left panel is a drawer. The cards stack below the map and
 the page scrolls; there are no handles. The center card has a fixed height (70dvh) on the Map tab only: the
 Dashboard takes its natural height, with no inner scroll. 16 px side margin and no horizontal scrolling.
 

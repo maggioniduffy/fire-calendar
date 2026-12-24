@@ -1,4 +1,5 @@
 // Pure helpers for the Dashboard tab (SA4.8): scales, aggregations and CSV. No React, no DOM.
+import { estimateCase } from "../state/monthStatus";
 import type { ApiScale, CalendarPayload, EqStatus, MonthRow, StatsPayload, YearRow } from "../api/types";
 
 export type Domain = readonly [number, number];
@@ -55,6 +56,8 @@ export interface MonthPoint {
   status: EqStatus;
   modisReported: number | null;
   viirsReported: number | null;
+  /** The reported VIIRS figure is another satellite's count moved to the S-NPP scale. */
+  viirsReportedEstimated: boolean;
   lo: number | null;
   hi: number | null;
   /** The month comes (partly) from NRT: drawn with a hollow point. */
@@ -79,6 +82,7 @@ export function monthlySeries(cal: CalendarPayload): MonthPoint[] {
         status: m[`${col}_status`],
         modisReported: m.modis_reported,
         viirsReported: m.viirs_reported,
+        viirsReportedEstimated: estimateCase("reported", m) !== null,
         lo: b?.lo ?? null,
         hi: b?.hi ?? null,
         provisional: m.provisional === true,

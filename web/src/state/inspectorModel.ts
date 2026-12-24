@@ -43,9 +43,9 @@ export function formatPercent(ratio: number | null | undefined, lang: string): s
   return new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 0, signDisplay: "exceptZero" }).format(ratio);
 }
 
-/** "septiembre de 2015" / "September 2015". */
-export function formatMonth(ym: YM, lang: string): string {
-  return new Intl.DateTimeFormat(lang, { month: "long", year: "numeric", timeZone: "UTC" }).format(Date.UTC(ym.year, ym.month - 1, 1));
+/** "septiembre de 2015" / "September 2015"; short: "sept 2015" / "Sep 2015". */
+export function formatMonth(ym: YM, lang: string, month: "long" | "short" = "long"): string {
+  return new Intl.DateTimeFormat(lang, { month, year: "numeric", timeZone: "UTC" }).format(Date.UTC(ym.year, ym.month - 1, 1));
 }
 
 /** "2005-01-01/2016-12-31" -> "2005-01-01 – 2016-12-31". */

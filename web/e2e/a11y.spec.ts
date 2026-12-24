@@ -101,6 +101,8 @@ test("keyboard: tab order includes left panel, its resizer, tabs, settings, insp
   // the browser's sequential focus starting point before measuring the page order.
   await page.reload();
   await expect(page.getByTestId("calendar-grid")).toBeVisible();
+  // The map is a stop too, once its lazy chunk has loaded.
+  await expect(page.locator(".deck-events-root")).toBeAttached();
   const stops: Awaited<ReturnType<typeof focused>>[] = [];
   // Start from the first stop of the page.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());

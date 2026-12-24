@@ -579,6 +579,13 @@ select {
   background: var(--raised);
 }
 
+/* deck.gl sets `outline: none` inline on its focusable root: the keyboard ring needs !important. Inside the box,
+   because the map clips what overflows. */
+.map .deck-events-root:focus-visible {
+  outline: 2px solid var(--text) !important;
+  outline-offset: -2px;
+}
+
 .inspector,
 .left {
   overflow-y: auto;
@@ -673,14 +680,15 @@ select {
 
   .hover-header {
     position: static;
+    justify-content: flex-start;
     max-width: none;
-    padding-block: var(--space-3);
+    padding: var(--space-3) var(--space-2);
+    font-size: 12px;
     border-top: 1px solid var(--border);
     border-radius: var(--radius-2);
     transform: none;
     transition: none;
     white-space: normal;
-    text-align: center;
   }
 
   .hover-header-shell:hover .hover-header,
@@ -735,6 +743,18 @@ select {
   font-size: 20px;
   line-height: 1.2;
   color: var(--text);
+}
+
+/* Over a narrow map the month would repeat the stepper just above: kept for screen readers only. */
+@container not (min-width: 560px) {
+  .map-overlay[data-kind="month"] .month {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* A range or season label is longer than a month: smaller, so the card stays clear of the area. */
@@ -818,12 +838,8 @@ select {
 
 /* ---------- Inspector figures and downloads (SA4.5, SA4.6) ---------- */
 
-.inspector-head {
+.card-title.inspector-head {
   margin-bottom: var(--space-3);
-}
-
-.inspector-head .card-title {
-  margin-bottom: var(--space-1);
 }
 
 .inspector-block {
@@ -867,10 +883,18 @@ select {
   font-size: 28px;
 }
 
+/* The flag goes under the figure when the column is too narrow for both. */
+.lead dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+
 .lead .flag {
+  margin-left: 0;
   font-family: var(--font-sans);
   font-size: 12px;
-  vertical-align: middle;
 }
 
 .figures .row {

@@ -18,7 +18,7 @@ Docs: [architecture](docs/architecture.md), [design](docs/design.md), [validatio
 | 1 | FIRMS data: download, filters, grid | [plan/01-data.md](plan/01-data.md) | 0 | active |
 | 2 | MODIS–VIIRS harmonization + ML | [plan/02-harmonization.md](plan/02-harmonization.md) | 1 | done 2026-11-15 (incl. post-MODIS continuity) |
 | 3 | Calendar and per-area analytics | [plan/03-calendar-analytics.md](plan/03-calendar-analytics.md) | 2 | done (backend) |
-| 4 | Web app | [plan/04-web-app.md](plan/04-web-app.md) | 0, 3 | active (UI audit SA4.16–SA4.18 since 2026-12-24) |
+| 4 | Web app | [plan/04-web-app.md](plan/04-web-app.md) | 0, 3 | done (backend + web; UI audit SA4.16–SA4.18 on 2026-12-24) |
 | 5 | ENSO and fire (ENSO-lite only) | [plan/05-enso-drought.md](plan/05-enso-drought.md) | 3, SA0.9 | ENSO-lite done (drought deferred) |
 | 5b | Atmospheric rivers and fire | [plan/05b-atmospheric-rivers.md](plan/05b-atmospheric-rivers.md) | 4 | deferred |
 | 6 | Experimental prediction | [plan/06-ml-outlook.md](plan/06-ml-outlook.md) | 2, 5 | deferred |
@@ -151,3 +151,5 @@ LightGBM (the scale factor stays), NRT.
   2002-08). Playwright previews bind to 127.0.0.1 (CI timeout; unverified until CI runs). MIT license. Full local export:
   10,713 files, 1.1 GB, 313 detection months to 2026-11. Checks: backend pytest 419, vitest 122, e2e 97/97 three times.
   Deferred by the user: scheduled data refresh and deploy, dependency advisories. UI audit: `plan/04-web-app.md`.
+- 2026-12-24: UI audit SA4.16–SA4.18 done (same branch): 16 findings corrected, `docs/design.md` updated. Checks: vitest
+  141, e2e 125/125 with axe. Not deployed.

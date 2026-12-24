@@ -1,6 +1,6 @@
 # Phase 4 — Web app
 
-Status: done 2026-11-15 (SA4.10–SA4.14 added the same day; SA4.15 on 2026-11-16); SA4.16–SA4.18 (UI audit) in progress since 2026-12-24 · Depends on: 0, 3 · Refs: `docs/design.md`
+Status: done 2026-11-15 (SA4.10–SA4.14 added the same day; SA4.15 on 2026-11-16); SA4.16–SA4.18 (UI audit) on 2026-12-24 · Depends on: 0, 3 · Refs: `docs/design.md`
 
 ## Goal
 
@@ -26,9 +26,9 @@ it.
 | SA4.13 | Static export: raw detections as 1° tiles per month; static client sums cells and loads detections for ranges and seasons | Codex | pytest of the tile writer + vitest of the static client; export size reported — **done 2026-11-15** (5° tiles by default: ~22 files per month instead of ~233, to stay under the Pages file limit) |
 | SA4.14 | Period selection UI: month, range (shift-click or pickers), season; map overlay shows period and summed total | Codex | vitest of reducer/request + e2e on API and static fixtures — **done 2026-11-15** (shift-click or Shift+Enter for a range; season = month chips + year span; `?range=` and `?season=` in the URL) |
 | SA4.15 | Left panel: no horizontal crop (selects, notes) at narrow widths, plus a drag/keyboard resizer on its right edge (min 240 px, max 40% of the viewport or 560 px, width remembered) | Sonnet | vitest of the clamp/key helpers + e2e of drag, keyboard, persistence and no overflow (es/en, light/dark, API and static) — **done 2026-11-16** |
-| SA4.16 | Shell and controls after the UI audit: one place for the gear, month stepper shared by both tabs, phone header in the flow, 44 px selects, series on one row, hover states (findings U1–U6) | Sonnet | e2e at 1440, 1024 and 390 px, axe clean, Opus reviews screenshots |
-| SA4.17 | Map and inspector: nothing covers the area or the attribution on narrow maps; the month's figure leads, provenance in a disclosure with a short source line always visible (U7–U10) | Sonnet | same |
-| SA4.18 | Calendar and Dashboard: labels never collide, tooltip never clipped, chosen month in view on phones, no nested scroll on phones, one short source line per chart (U11–U16) | Sonnet | same |
+| SA4.16 | Shell and controls after the UI audit: one place for the gear, month stepper shared by both tabs, phone header in the flow, 44 px selects, series on one row, hover states (findings U1–U6) | Sonnet | e2e at 1440, 1024 and 390 px, axe clean, Opus reviews screenshots — **done 2026-12-24** |
+| SA4.17 | Map and inspector: nothing covers the area or the attribution on narrow maps; the month's figure leads, provenance in a disclosure with a short source line always visible (U7–U10) | Sonnet | same — **done 2026-12-24** |
+| SA4.18 | Calendar and Dashboard: labels never collide, tooltip never clipped, chosen month in view on phones, no nested scroll on phones, one short source line per chart (U11–U16) | Sonnet | same — **done 2026-12-24** |
 
 ## UI audit (2026-12-24)
 
@@ -58,3 +58,9 @@ in this environment, so contrast against real tiles is unverified.
 
 Not changed: calendar cells stay below 24 px on desktop (27 years × 12 months); the shared stepper and the grid's
 keyboard navigation are the equivalent controls.
+
+Found while reviewing and fixed too: the "estimated" texts said "from MODIS, 2000–2011" for months estimated another
+way (2026-07 and 2026-11 from NOAA-20 moved to the S-NPP scale, MODIS-eq 2026-10 from VIIRS); the map had no visible
+keyboard focus, because deck.gl removes it (the tab-order test only passed when the map loaded late).
+
+Open: contrast on real CARTO tiles, a real phone, Safari and Firefox are unverified.

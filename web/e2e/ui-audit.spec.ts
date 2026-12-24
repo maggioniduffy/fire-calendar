@@ -237,6 +237,20 @@ test.describe("phone", () => {
     expect(await wrap.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
     expect((await view()).labelAt).toBeLessThan(2);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    // A year label is either fully past the pinned column or hidden.
+    const cut = () =>
+      wrap.evaluate((el) => {
+        const start = el.querySelector(".cal-corner")!.getBoundingClientRect().right;
+        return [...el.querySelectorAll<HTMLElement>(".cal-coltext")]
+          .filter((n) => getComputedStyle(n).visibility === "visible")
+          .filter((n) => n.getBoundingClientRect().left < start - 1 && n.getBoundingClientRect().right > el.getBoundingClientRect().left)
+          .map((n) => n.textContent);
+      });
+    for (const by of [0, -7, -13]) {
+      await wrap.evaluate((el, dx) => (el.scrollLeft += dx), by);
+      await expect.poll(cut).toEqual([]);
+    }
   });
 
   test("U14: the dashboard has its natural height, no inner scroll", async ({ page }) => {
@@ -254,7 +268,7 @@ test("U9: thousands are always grouped, the total has no decimals and units neve
   await expect(page.getByTestId("data-cells")).toContainText("2.200 celdas");
   const units = page.getByTestId("fig-anomaly").locator(".unit");
   await expect(units).toHaveCount(2);
-  await expect(units.nth(1)).toHaveText(/^percentil \d+$/);
+  await expect(units.nth(1)).toHaveText(/^· p\d+$/);
   await expect(units.nth(1)).toHaveCSS("white-space", "nowrap");
   await page.getByRole("tab", { name: "Tablero" }).click();
   await expect(page.getByTestId("dashboard-total")).toHaveText(/^\d{1,3}(\.\d{3})*$/);
@@ -293,4 +307,80 @@ test("U6: buttons answer to hover, disabled ones do not", async ({ page }) => {
   await page.getByTestId("month-next").hover({ force: true });
   await page.waitForTimeout(250);
   expect(await bg("month-next")).toBe(off);
+});
+
+/** Serves the calendar fixtures with the latest month (2016-12) reshaped like an estimated one of the real export. */
+async function estimatedLatest(page: Page, patch: Record<string, unknown>) {
+  await page.route(
+    (url) => url.pathname === "/api/calendar",
+    async (route) => {
+      const { scale = "viirs_eq" } = route.request().postDataJSON() as { scale?: string };
+      const body = JSON.parse(readFileSync(join(import.meta.dirname, `fixtures/api/calendar-cordoba-${scale}.json`), "utf8"));
+      Object.assign(body.months.at(-1), patch);
+      await route.fulfill({ json: body });
+    },
+  );
+}
+
+test("estimated from another VIIRS satellite: its own note, also beside the reported VIIRS figure", async ({ page }) => {
+  await estimatedLatest(page, { viirs_eq_status: "estimated", viirs_reported: 105.49 });
+  await open(page);
+  const note = page.getByTestId("estimated-note");
+  await expect(page.getByTestId("fig-count")).toContainText("estimado");
+  await expect(note).toContainText("se usan NOAA-20 o NOAA-21");
+  await expect(note).not.toContainText("a partir de MODIS");
+
+  await page.getByTestId("series-reported").click();
+  await expect(page.getByTestId("fig-viirs")).toContainText("estimado");
+  // The flag stays inside the card's padding, beside the figure or under it.
+  const flag = (await page.getByTestId("fig-viirs").locator(".flag").boundingBox())!;
+  const card = await box(page, "inspector");
+  expect(flag.x + flag.width).toBeLessThanOrEqual(card.x + card.width - 15);
+  await expect(page.getByTestId("fig-modis")).not.toContainText("estimado");
+  await expect(note).toContainText("se usan NOAA-20 o NOAA-21");
+  await page.getByRole("tab", { name: "Tablero" }).click();
+  await expect(page.getByTestId("chart-monthly")).toContainText(/VIIRS reportado [\d.,]+ \(estimado\)/);
+});
+
+test("estimated MODIS-eq says it comes from VIIRS", async ({ page }) => {
+  await estimatedLatest(page, { modis_eq_status: "estimated" });
+  await open(page);
+  await page.getByTestId("series-modis_eq").click();
+  await expect(page.getByTestId("estimated-note")).toContainText("MODIS-eq de este mes es 'estimado' a partir de VIIRS");
+});
+
+test("the inspector keeps separators with what follows and shows no period range", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await open(page);
+  await expect(page.getByTestId("inspector-range")).toHaveCount(0);
+  for (const id of ["fig-anomaly", "fig-most-active"]) {
+    const tops = await page.getByTestId(id).locator(".unit").evaluateAll((els) => els.map((e) => e.getClientRects().length));
+    expect(tops).toEqual([1, 1]);
+    await expect(page.getByTestId(id).locator(".unit").last()).toHaveText(/^· /);
+    expect((await box(page, id)).height, `${id} on one line`).toBeLessThan(30);
+  }
+  await expect(page.getByTestId("fig-most-active")).toContainText(/sept? \d{4}|[a-z]{3,4} \d{4}/);
+});
+
+test("a narrow map does not repeat the stepper's month, a wide one shows it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const month = page.getByTestId("map-month");
+  expect((await month.boundingBox())!.width).toBeLessThanOrEqual(1);
+  await expect(page.getByTestId("map-count")).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await expect.poll(async () => (await month.boundingBox())!.width).toBeGreaterThan(20);
+});
+
+test("phone header: the title is on one line, left, beside the flame", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const header = page.getByTestId("hover-header");
+  const img = (await header.locator("img").boundingBox())!;
+  const title = header.locator("span");
+  const t = (await title.boundingBox())!;
+  expect(img.x - (await header.boundingBox())!.x).toBeLessThan(16);
+  expect(t.x - (img.x + img.width)).toBeLessThan(12);
+  expect(await title.evaluate((el) => el.getClientRects().length)).toBe(1);
+  expect(t.height).toBeLessThan(24);
 });

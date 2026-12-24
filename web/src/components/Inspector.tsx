@@ -9,17 +9,17 @@ import {
   formatPeriod,
   NO_VALUE,
 } from "../state/inspectorModel";
-import { earlyViirsEq, statusView } from "../state/monthStatus";
+import { earlyViirsEq, estimateCase, statusView } from "../state/monthStatus";
 import { usePrefs, useT } from "../state/prefs";
 import { useSelection } from "../state/SelectionContext";
 import { Downloads } from "./Downloads";
 
-/** A " · "-joined value that may wrap between its parts, never inside one ("percentil 96"). */
+/** A " · "-joined value that may wrap between its parts: the separator travels with the part after it. */
 function Units({ text }: { text: string }) {
   return text.split(" · ").map((part, i) => (
     <Fragment key={i}>
-      {i > 0 && " · "}
-      <span className="unit">{part}</span>
+      {i > 0 && " "}
+      <span className="unit">{i > 0 ? `· ${part}` : part}</span>
     </Fragment>
   ));
 }
@@ -56,18 +56,21 @@ function AreaFigures() {
     (lang === "en" ? meta.provisional_note_en : meta.provisional_note_es) || t.status.provisionalFallbackNote;
 
   const source = periodMonths(meta.period);
-  const estimatedTag = model.estimated && <span className="flag">{t.inspector.estimatedTag}</span>;
+  const estimate = estimateCase(state.scale, model.row);
+  const estimatedTag = estimate && <span className="flag">{t.inspector.estimatedTag}</span>;
+  // The payload's note describes VIIRS-eq estimated from MODIS only; the other two cases have their own text.
+  const estimateText =
+    estimate === "from-viirs-satellite"
+      ? t.inspector.estimatedFromSatellite
+      : estimate === "modis-from-viirs"
+        ? t.inspector.estimatedModis
+        : estimatedNote;
 
   return (
     <>
-      <div className="inspector-head">
-        <h2 className="card-title" id="inspector-title" data-testid="inspector-heading">
-          {heading(model.ref ? formatMonth(model.ref, lang) : t.inspector.noMonth)}
-        </h2>
-        <p className="muted num" data-testid="inspector-range">
-          {calendar.period.start} – {calendar.period.end}
-        </p>
-      </div>
+      <h2 className="card-title inspector-head" id="inspector-title" data-testid="inspector-heading">
+        {heading(model.ref ? formatMonth(model.ref, lang) : t.inspector.noMonth)}
+      </h2>
       {status.provisional && (
         <div className="inspector-block" data-testid="provisional-box">
           <p>
@@ -103,6 +106,7 @@ function AreaFigures() {
               <dt>{t.inspector.monthCountViirs}</dt>
               <dd className="num" data-testid="fig-viirs">
                 <span className="lead-value">{formatCount(model.reported?.viirs, lang)}</span>
+                {estimatedTag}
               </dd>
             </div>
           </dl>
@@ -134,7 +138,7 @@ function AreaFigures() {
               <dt>{t.inspector.mostActive}</dt>
               <dd className="num" data-testid="fig-most-active">
                 {mostActive ? (
-                  <Units text={format(t.inspector.mostActiveValue, { month: formatMonth(mostActive, lang), n: formatCount(mostActive.value, lang) })} />
+                  <Units text={format(t.inspector.mostActiveValue, { month: formatMonth(mostActive, lang, "short"), n: formatCount(mostActive.value, lang) })} />
                 ) : (
                   NO_VALUE
                 )}
@@ -144,7 +148,7 @@ function AreaFigures() {
         )}
       </div>
       <p className="muted num source-short" data-testid="fig-source-short">
-        {format(t.shortSource, source)}
+        <Units text={format(t.shortSource, source)} />
       </p>
       <details className="source-details" data-testid="source-details">
         <summary>{t.inspector.details}</summary>
@@ -196,10 +200,10 @@ function AreaFigures() {
           {t.inspector.reportedNote}
         </p>
       )}
-      {model.estimated && (
+      {estimate && (
         <div className="stack" data-testid="estimated-note">
-          <p className="muted">{estimatedNote}</p>
-          {!calendar.band.verified && (
+          <p className="muted">{estimateText}</p>
+          {model.estimated && !calendar.band.verified && (
             <p className="muted" data-testid="band-note">
               {format(t.inspector.bandUnverified, { note })}
             </p>

@@ -67,6 +67,7 @@ export function MonthlyChart({ cal, source, earlyViirs }: Props) {
       {shown.lo !== null && shown.hi !== null ? ` (${fmt(shown.lo)}–${fmt(shown.hi)})` : ""}
       {shown.modisReported !== null ? ` · ${d.modisReported} ${fmt(shown.modisReported)}` : ""}
       {shown.viirsReported !== null ? ` · ${d.viirsReported} ${fmt(shown.viirsReported)}` : ""}
+      {shown.viirsReportedEstimated ? ` (${t.calendar.estimated})` : ""}
     </>
   ) : undefined;
 
