@@ -93,13 +93,12 @@ export default function MapView() {
   /** Window the current data was requested for; only replaced when the view leaves it or the mode changes. */
   const [win, setWin] = useState<BBox | null>(null);
   const [cellsData, setCellsData] = useState<Fetched<CellsPayload | "error"> | null>(null);
-  const [detData, setDetData] = useState<Fetched<DetectionsPayload> | null>(null);
-  /** False once /detections answered 404: the map stays on cells. */
-  const [detAvailable, setDetAvailable] = useState(true);
+  /** Answer of the last detections request; "unavailable" (404) and "error" keep that request's map on cells. */
+  const [detData, setDetData] = useState<Fetched<DetectionsPayload | "unavailable" | "error"> | null>(null);
   const settleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const lastView = useRef<View | null>(null);
 
-  const detMode = detAvailable && (settled?.zoom ?? 0) >= DETECTION_MIN_ZOOM;
+  const detMode = (settled?.zoom ?? 0) >= DETECTION_MIN_ZOOM;
 
   /** Records the settled view and decides whether the data window must be requested again. */
   const settle = useCallback((view: View) => {
@@ -157,7 +156,7 @@ export default function MapView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cellsKey]);
 
-  // Raw detections: only from DETECTION_MIN_ZOOM on and while the server has answered something but 404.
+  // Raw detections: only from DETECTION_MIN_ZOOM on; one request per area / period / scale / window.
   const detKey = detMode && cellsBody && cellsKey ? `det:${cellsKey}` : null;
   useEffect(() => {
     if (!detKey || !cellsBody || !cellsBody.bbox) return;
@@ -165,7 +164,7 @@ export default function MapView() {
     getDetections({ ...cellsBody, bbox: cellsBody.bbox }, ctl.signal)
       .then((data) => setDetData({ key: detKey, data }))
       .catch((e: unknown) => {
-        if (!ctl.signal.aborted && e instanceof ApiError && e.status === 404) setDetAvailable(false);
+        if (!ctl.signal.aborted) setDetData({ key: detKey, data: e instanceof ApiError && e.status === 404 ? "unavailable" : "error" });
       });
     return () => ctl.abort();
     // `detKey` encodes the body.
@@ -175,7 +174,9 @@ export default function MapView() {
   const cells = cellsData?.key === cellsKey && cellsData.data !== "error" ? cellsData.data : null;
   const cellsError = cellsData?.key === cellsKey && cellsData.data === "error";
   const lastCells = cellsData && cellsData.data !== "error" ? cellsData.data : null;
-  const dets = detMode && detData?.key === detKey ? detData.data : null;
+  const detAnswer = detMode && detData?.key === detKey ? detData.data : null;
+  const dets = typeof detAnswer === "string" ? null : detAnswer;
+  const detNote = detAnswer === "unavailable" ? t.map.detectionsUnavailable : detAnswer === "error" ? t.map.detectionsError : null;
   const showDetections = dets !== null;
 
   useEffect(() => {
@@ -384,6 +385,7 @@ export default function MapView() {
           </>
         )}
         {shown?.cells.some((c) => c.estimated) && !showDetections && <p>{t.map.legendEstimated}</p>}
+        {detNote && <p data-testid="map-detections-note">{detNote}</p>}
       </div>
     </div>
   );

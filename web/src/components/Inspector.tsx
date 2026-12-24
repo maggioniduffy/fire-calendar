@@ -8,7 +8,7 @@ import {
   formatPeriod,
   NO_VALUE,
 } from "../state/inspectorModel";
-import { statusView } from "../state/monthStatus";
+import { earlyViirsEq, statusView } from "../state/monthStatus";
 import { usePrefs, useT } from "../state/prefs";
 import { useSelection } from "../state/SelectionContext";
 import { Downloads } from "./Downloads";
@@ -152,6 +152,11 @@ function AreaFigures() {
       {status.drift && (
         <p className="muted" data-testid="drift-note">
           {t.status.drift}
+        </p>
+      )}
+      {model.row && column !== null && earlyViirsEq(state.scale, model.row.viirs_eq_status, model.row.year, model.row.month) && (
+        <p className="muted" data-testid="early-viirs-note">
+          {t.status.earlyViirs}
         </p>
       )}
       {!model.harmonized && (

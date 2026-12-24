@@ -623,7 +623,7 @@ button {
 }
 
 .map-period { min-width: 0; }
-.map-period > .segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; min-width: 0; box-sizing: border-box; }
+.map-period > .segmented { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)); width: 100%; min-width: 0; box-sizing: border-box; }
 .map-period > .segmented button { min-width: 0; padding-inline: 2px; font-size: 12px; text-align: center; white-space: nowrap; overflow: hidden; }
 .map-period h3 { margin: 0; font-size: 14px; }
 .map-period .field-row { display: flex; min-width: 0; gap: var(--space-2); }

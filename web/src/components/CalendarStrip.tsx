@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { CalendarPayload } from "../api/types";
 import { divergingGradient, sequentialGradient } from "../charts/scales";
 import { format } from "../i18n";
-import { modisScale } from "../state/monthStatus";
+import { hasEarlyViirsEq, modisScale } from "../state/monthStatus";
 import { usePrefs, useT } from "../state/prefs";
 import { useSelection } from "../state/SelectionContext";
 import { CalendarGrid, monthName, type CalendarMode } from "./CalendarGrid";
@@ -113,6 +113,11 @@ export function CalendarStrip() {
           {grid?.hasDrift && modisScale(calendar.scale) && (
             <span className="cal-legend-note muted" data-testid="legend-drift">
               {t.status.legendDrift}
+            </span>
+          )}
+          {hasEarlyViirsEq(calendar.scale, calendar.months) && (
+            <span className="cal-legend-note muted" data-testid="legend-early-viirs">
+              {t.status.legendEarlyViirs}
             </span>
           )}
         </div>

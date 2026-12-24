@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { monthlySeries, parseMonthKey } from "../../charts/dashboard-scales";
 import { format } from "../../i18n";
+import { hasEarlyViirsEq } from "../../state/monthStatus";
 import { usePrefs, useT } from "../../state/prefs";
 import { useSelection } from "../../state/SelectionContext";
 import { useNumberFormat } from "./Axes";
@@ -39,6 +40,7 @@ export function Dashboard() {
   const d = t.dashboard;
   const source = `${d.source}: ${cal.meta.source} · ${d.period}: ${cal.meta.period.replace("/", " – ")} · ${d.series}: ${d.seriesNames[cal.scale]}`;
   const kf = stats.key_figures;
+  const earlyViirs = hasEarlyViirsEq(cal.scale, cal.months);
   // Keyboard path for the linked charts: step the chosen month through the months of the period.
   const keys = monthlySeries(cal).map((p) => p.key);
   const at = state.month ? keys.indexOf(state.month) : -1;
@@ -77,8 +79,8 @@ export function Dashboard() {
           <span className="muted">{d.stepper.hint}</span>
         </div>
         <div className="dash-grid">
-          <MonthlyChart cal={cal} source={source} />
-          <YearlyChart cal={cal} source={source} />
+          <MonthlyChart cal={cal} source={source} earlyViirs={earlyViirs} />
+          <YearlyChart cal={cal} source={source} earlyViirs={earlyViirs} />
           <SeasonChart cal={cal} stats={stats} source={source} pending={statsPending} />
           <AnomalyChart cal={cal} stats={stats} source={source} pending={statsPending} />
         </div>

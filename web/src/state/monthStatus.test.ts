@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import es from "../i18n/es";
 import en from "../i18n/en";
-import { modisScale, sourceLevelText, statusView } from "./monthStatus";
+import { earlyViirsEq, modisScale, sourceLevelText, statusView } from "./monthStatus";
 
 describe("sourceLevelText", () => {
   it("names one level in plain words", () => {
@@ -34,5 +34,18 @@ describe("statusView", () => {
     expect(statusView(row, "viirs_eq", es).drift).toBe(false);
     expect(statusView({ modis_drift: false }, "modis_eq", es).drift).toBe(false);
     expect(modisScale("viirs_eq")).toBe(false);
+  });
+});
+
+describe("earlyViirsEq", () => {
+  it("is true only for estimated VIIRS-eq months before 2002-08", () => {
+    expect(earlyViirsEq("viirs_eq", "estimated", 2001, 9)).toBe(true);
+    expect(earlyViirsEq("viirs_eq", "estimated", 2002, 7)).toBe(true);
+    expect(earlyViirsEq("viirs_eq", "estimated", 2002, 8)).toBe(false);
+    expect(earlyViirsEq("viirs_eq", "estimated", 2003, 1)).toBe(false);
+    expect(earlyViirsEq("viirs_eq", "observed", 2001, 9)).toBe(false);
+    expect(earlyViirsEq("viirs_eq", "none", 2001, 9)).toBe(false);
+    expect(earlyViirsEq("modis_eq", "estimated", 2001, 9)).toBe(false);
+    expect(earlyViirsEq("reported", "estimated", 2001, 9)).toBe(false);
   });
 });

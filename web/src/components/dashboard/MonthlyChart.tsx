@@ -9,6 +9,8 @@ import { bandPath, linePaths, useMonthLink } from "./link";
 interface Props {
   cal: CalendarPayload;
   source: string;
+  /** The period has VIIRS-eq months extrapolated with the Terra-only factor. */
+  earlyViirs: boolean;
 }
 
 type Pt = { x: number; y: number };
@@ -28,7 +30,7 @@ function runs(points: (Pt | null)[], dashed: boolean[]): { d: string; dashed: bo
   return out.map((r) => ({ d: linePaths(r.pts)[0], dashed: r.dashed }));
 }
 
-export function MonthlyChart({ cal, source }: Props) {
+export function MonthlyChart({ cal, source, earlyViirs }: Props) {
   const t = useT();
   const { lang } = usePrefs();
   const fmt = useNumberFormat();
@@ -77,11 +79,14 @@ export function MonthlyChart({ cal, source }: Props) {
       legend={<Legend items={legendItems} />}
       readout={readout}
       note={
-        unverified ? (
-          <p className="dash-note muted" data-testid="dash-band-note">
-            {lang === "es" ? cal.band.note_es : cal.band.note_en}
-          </p>
-        ) : undefined
+        <>
+          {unverified && (
+            <p className="dash-note muted" data-testid="dash-band-note">
+              {lang === "es" ? cal.band.note_es : cal.band.note_en}
+            </p>
+          )}
+          {earlyViirs && <p className="dash-note muted">{t.status.legendEarlyViirs}</p>}
+        </>
       }
     >
       {(width) => {

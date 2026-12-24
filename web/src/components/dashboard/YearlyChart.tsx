@@ -6,7 +6,7 @@ import { MARGIN, XLabel, YAxis, useNumberFormat } from "./Axes";
 import { CHART_HEIGHT, ChartFrame, Legend } from "./ChartFrame";
 import { useMonthLink } from "./link";
 
-export function YearlyChart({ cal, source }: { cal: CalendarPayload; source: string }) {
+export function YearlyChart({ cal, source, earlyViirs }: { cal: CalendarPayload; source: string; earlyViirs: boolean }) {
   const t = useT();
   const fmt = useNumberFormat();
   const link = useMonthLink();
@@ -32,6 +32,7 @@ export function YearlyChart({ cal, source }: { cal: CalendarPayload; source: str
       source={source}
       csv={csv}
       readout={readout}
+      note={earlyViirs ? <p className="dash-note muted">{t.status.legendEarlyViirs}</p> : undefined}
       legend={<Legend items={[{ label: d.bars, swatch: "sw-bar" }, ...(years.some((y) => !y.complete) ? [{ label: t.dashboard.partialYear, swatch: "sw-bar-partial" }] : [])]} />}
     >
       {(width) => {

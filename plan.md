@@ -145,3 +145,9 @@ LightGBM (the scale factor stays), NRT.
   data links) and a "Use of AI tools" section in the README. Seven-slide demo deck drafted as a Slides artifact;
   the user exports it to PDF and hosts it publicly. Its app screenshot was taken before deploy run #4 finished
   (shows data to 2025-12, `sf-2026.11.1`). Project link: `https://fire-calendar.pages.dev/`.
+- 2026-12-24: audit fixes (branch `fm/affectionate-faraday-uonqtd`). Static export: raw detections now include the area
+  API months (2026 on; best level per satellite-month). Web: a missing month falls back to cells with a note instead of
+  switching detections off, at most 6 requests at a time for long ranges, `404.html`, early VIIRS-eq caveat (before
+  2002-08). Playwright previews bind to 127.0.0.1 (CI timeout; unverified until CI runs). MIT license. Full local export:
+  10,713 files, 1.1 GB, 313 detection months to 2026-11. Checks: backend pytest 419, vitest 122, e2e 97/97 three times.
+  Deferred by the user: scheduled data refresh and deploy, dependency advisories. UI audit: `plan/04-web-app.md`.

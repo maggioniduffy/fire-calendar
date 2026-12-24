@@ -3,7 +3,7 @@ import type { EnsoBlock } from "../api/types";
 import type { MapPeriod } from "../state/selection";
 import { divergingColor, sequentialColor } from "../charts/scales";
 import { format } from "../i18n";
-import { statusView } from "../state/monthStatus";
+import { earlyViirsEq, statusView } from "../state/monthStatus";
 import { usePrefs, useT } from "../state/prefs";
 import { cellAt, ensoAt, ensoIndex, neighbour, ymKey, type CalendarCell, type CalendarGrid as Grid } from "./calendarModel";
 import "./Calendar.css";
@@ -13,7 +13,7 @@ export type CalendarMode = "count" | "anomaly";
 interface Props {
   grid: Grid;
   mode: CalendarMode;
-  /** Scale of the payload ("viirs_eq" | "modis_eq"): MODIS drift is only noted where MODIS counts are part of the figure. */
+  /** Scale of the payload ("viirs_eq" | "modis_eq"), the one plotted: decides the MODIS drift and early VIIRS-eq notes. */
   scale: string;
   /** ENSO block of the payload; null hides the phase strip. */
   enso: EnsoBlock | null;
@@ -236,6 +236,9 @@ export function CalendarGrid({ grid, mode, scale, enso, selected, onSelect, mapP
             </span>
           )}
           {tipStatus?.drift && <span data-testid="tip-drift">{t.status.drift}</span>}
+          {tipCell.value !== null && earlyViirsEq(scale, tipCell.status, tipCell.year, tipCell.month) && (
+            <span data-testid="tip-early-viirs">{t.status.earlyViirs}</span>
+          )}
         </div>
       )}
     </div>
