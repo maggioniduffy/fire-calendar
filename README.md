@@ -4,7 +4,8 @@ Harmonized MODIS + VIIRS fire calendar for Argentina. Built around the CONAE cha
 Challenge 2026, "Harmonization of MODIS and VIIRS Hot Spots" (COR-CAT-08, Córdoba venue). It is not competing:
 no hackathon deadline applies. Author: Faustino Maggioni Duffy.
 
-Status: phases 0 to 5 (ENSO-lite) are implemented; publication (phase 7) is in progress. See [plan.md](plan.md).
+Status: phases 0 to 5 (ENSO-lite) are implemented and a static demo is [online](https://fire-calendar.pages.dev/);
+publication (phase 7) is in progress. See [plan.md](plan.md).
 
 ## Problem
 
@@ -138,7 +139,8 @@ Verified on 2026-11-14 unless marked otherwise; see [docs/research/data-sources.
 - Basemap: CARTO Positron and Dark Matter styles (`basemaps.cartocdn.com`), loaded without a key through
   MapLibre GL, which shows the attribution carried by the style (compact control). The attribution wording and the
   CARTO terms are not stated in the repo: unverified.
-- Code license: no license file yet.
+- Code license: MIT ([LICENSE](LICENSE)). It covers the code only; the data and the basemap keep their own source
+  terms (above; geoBoundaries, used by the static demo for provinces and departments, is CC BY 3.0 IGO).
 
 Everything modeled shows its source and period in the UI and in the layer manifests.
 
@@ -155,22 +157,32 @@ Prerequisites:
 - [uv](https://docs.astral.sh/uv/) and Python 3.12 (`requires-python = ">=3.12,<3.13"`; uv installs it).
 - Node 22 (version used in CI; no `engines` field is declared) and pnpm (the lockfile is used with
   `--frozen-lockfile`; no `packageManager` field is declared).
-- No API key is needed: the pipeline uses only the historical per-country files. `.env.example` lists
-  `FIRMS_MAP_KEY` for the FIRMS area API (recent months), but the current backend does not read it yet.
+- `FIRMS_MAP_KEY` (free, from the [FIRMS site](https://firms.modaps.eosdis.nasa.gov/api/map_key/)) is optional. It
+  is needed for the FIRMS area API, that is, the months after the per-country files. Without it the series ends with
+  the per-country files (on 2026-11-15 they ended on 2025-12-31). Export it in the shell:
+  `.env.example` documents the variable, but neither the backend nor the Makefile loads `.env` files.
 
 ```sh
 make install          # uv sync in backend/, pnpm install in web/
+make data             # whole data pipeline; `export FIRMS_MAP_KEY=...` first for the recent months
 ```
 
-Data pipeline, from `backend/` in this order (`data/` is git-ignored; override with `FIRECAL_DATA_DIR`):
+`make data` runs these steps from `backend/` (`data/` is git-ignored; override with `FIRECAL_DATA_DIR`, which the
+`static-*` targets below do not follow when copying files):
 
 ```sh
-cd backend
 uv run firecal enso build         # download ONI, classify ENSO phases
 uv run firecal firms download     # yearly country CSVs (idempotent; --year-from, --year-to, --product)
 uv run firecal firms ingest       # raw CSV to parquet, unified schema
+# only with FIRMS_MAP_KEY:
+uv run firecal boundaries fetch   # geoBoundaries polygons, used to clip the area API rows to Argentina
+uv run firecal firms area         # area API chunks
+uv run firecal firms area-ingest  # clip and convert to parquet
+uv run firecal firms nrt-mask     # static-source mask for NRT rows
+uv run firecal firms completeness # completeness per satellite and month
+# always:
 uv run firecal firms grid         # filter detections, aggregate to a regular grid
-uv run firecal series build       # apply the frozen calibration (default sf-2026.11.2), publish series, bands, manifest
+uv run firecal series build --version sf-2026.11.2   # apply the frozen calibration, publish series and bands
 ```
 
 The calibrations are frozen and committed in `backend/calibrations/`; `firecal series calibrate --version <new>`
@@ -191,6 +203,13 @@ Run the app:
 make dev              # API (firecal serve --reload, port 8000) and web (vite dev) together
 ```
 
+Static site (no API), after `make data`:
+
+```sh
+make static-export    # JSON and CSV per province and department, into data/publish/static
+make static-site      # web build plus the export, into data/publish/site (which must not exist yet)
+```
+
 Tests and checks:
 
 ```sh
@@ -201,7 +220,10 @@ cd web && pnpm e2e    # Playwright end-to-end tests
 
 ## Live demo
 
-Not deployed yet (SA7.2).
+<https://fire-calendar.pages.dev/> (Cloudflare Pages), a static build deployed by the manual workflow
+[deploy-demo](.github/workflows/deploy-demo.yml). The published version offers provinces and departments only;
+custom areas (circle, drawn polygon) need the local app. It does not update by itself: the deploy of 2026-11-16
+has data to 2026-10.
 
 ## UI language
 
@@ -211,12 +233,13 @@ challenge name and the author.
 ## Repo layout
 
 ```
-backend/   uv project (Python 3.12): firecal CLI, pipeline stages, read-only API, tests
+backend/   uv project (Python 3.12): firecal CLI, pipeline stages, read-only API, tests, frozen calibrations
 web/       pnpm project: Vite, React, TypeScript, deck.gl, MapLibre; vitest and Playwright
 docs/      architecture, design, validation, data-source notes, screenshots
 plan/      one file per phase; plan.md is the index
 reports/   generated reports per phase (baselines, ENSO-lite, ...)
 data/      local data and outputs (not in git)
+.github/   CI and the manual demo deploy workflow
 ```
 
 Links: [plan.md](plan.md), [docs/architecture.md](docs/architecture.md), [docs/design.md](docs/design.md),
