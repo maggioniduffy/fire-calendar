@@ -23,7 +23,16 @@ const dataRequests = (api: ApiMock) => api.requests.filter((r) => r.path === "/c
 const requested = (api: ApiMock, path: string) => () => api.to(path).length;
 
 async function mapPoint(page: Page, lon: number, lat: number): Promise<[number, number]> {
-  await page.waitForFunction(() => window.__firecal?.project(-64, -32) != null);
+  // The calendar strip appears with the data and resizes the map: a point projected before that misses the click.
+  await expect(page.getByTestId("calendar-grid")).toBeVisible();
+  await expect(page.getByTestId("map")).toHaveAttribute("data-cell-count", /\d+/);
+  // deck.gl picks the new size up on a later frame: wait until the projection holds still.
+  await page.waitForFunction(async () => {
+    const read = () => JSON.stringify(window.__firecal?.project(-64, -32) ?? null);
+    const before = read();
+    await new Promise((done) => setTimeout(done, 200));
+    return before !== "null" && before === read();
+  });
   const xy = await page.evaluate(([lo, la]) => window.__firecal!.project(lo, la), [lon, lat] as const);
   const box = (await page.getByTestId("map").boundingBox())!;
   return [box.x + xy![0], box.y + xy![1]];
