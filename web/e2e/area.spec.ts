@@ -54,8 +54,8 @@ test("default: Córdoba province, requested with the preset", async ({ page, api
   await expect.poll(requested(api, "/stats")).toBeGreaterThan(0);
   expect(lastBody(api, "/calendar")).toEqual({ preset: "cordoba", scale: "viirs_eq" });
   expect(lastBody(api, "/stats")).toEqual({ preset: "cordoba", scale: "viirs_eq" });
-  await expect(page.getByTestId("data-cells")).toHaveText("2200 celdas · 2005-01 – 2016-12");
-  await expect(page.getByTestId("data-status")).toContainText("SYNTHETIC");
+  await expect(page.getByTestId("data-cells")).toHaveText("2.200 celdas · 2005-01 – 2016-12");
+  await expect(page.getByTestId("data-status")).toContainText("NASA FIRMS, MODIS y VIIRS · 2005-01 a 2016-12");
 });
 
 test("coordinates and radius: validates inline, then requests a circle", async ({ page, api }) => {
@@ -101,7 +101,7 @@ test("coordinates and radius: validates inline, then requests a circle", async (
   await expect(page.getByTestId("area-name")).toHaveText("-31.42, -64.18 · 230 km");
   await expect.poll(() => dataRequests(api).filter((r) => "area" in r.body).length).toBe(2); // calendar + stats
   expect(lastBody(api, "/calendar").area).toEqual({ type: "circle", lat: -31.42, lon: -64.18, radius_km: 230 });
-  await expect(page.getByTestId("data-cells")).toHaveText("1573 celdas · 2005-01 – 2016-12");
+  await expect(page.getByTestId("data-cells")).toHaveText("1.573 celdas · 2005-01 – 2016-12");
 });
 
 test("draw: map clicks add vertices and Enter closes the polygon", async ({ page, api }) => {

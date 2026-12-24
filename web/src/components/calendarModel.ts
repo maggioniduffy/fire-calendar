@@ -152,3 +152,25 @@ export function ensoIndex(enso: EnsoBlock | null): Map<string, EnsoMonth> {
 export function ensoAt(index: Map<string, EnsoMonth>, ym: string): EnsoMonth {
   return index.get(ym) ?? { ym, oni: null, phase: null };
 }
+
+/** Height of a month label (11 px) plus a pixel of air. */
+export const MONTH_LABEL_PITCH = 12;
+/** Width of a year label (four 11 px mono digits) plus the air between two of them. */
+export const YEAR_LABEL_PITCH = 30;
+const SPARSE_YEARS = 5;
+
+/** Every how many months (from January) a label is shown, for rows `rowPitch` px apart: all, every 2nd or 3rd. */
+export function monthLabelStep(rowPitch: number): 1 | 2 | 3 {
+  if (rowPitch >= MONTH_LABEL_PITCH) return 1;
+  return rowPitch * 2 >= MONTH_LABEL_PITCH ? 2 : 3;
+}
+
+/**
+ * Which of `n` year columns, `pitch` px apart, are labelled: all when they fit, else every 5th (or fewer) plus the
+ * last one, which wins over any neighbour closer than a label's width.
+ */
+export function yearLabels(n: number, pitch: number): boolean[] {
+  if (pitch >= YEAR_LABEL_PITCH) return Array.from({ length: n }, () => true);
+  const step = Math.max(SPARSE_YEARS, Math.ceil(YEAR_LABEL_PITCH / Math.max(pitch, 1)));
+  return Array.from({ length: n }, (_, i) => i === n - 1 || (i % step === 0 && (n - 1 - i) * pitch >= YEAR_LABEL_PITCH));
+}

@@ -71,24 +71,32 @@
 }
 
 .cal-colhead {
-  text-align: center;
+  display: flex;
+  justify-content: center;
   white-space: nowrap;
   /* Wider than its column on purpose: neighbours are hidden when labels would collide. */
   overflow: visible;
   min-width: 0;
 }
 
-.cal-colhead:not([data-labelled="true"]) {
+/* The last year stays inside the grid: it grows to the left. */
+.cal-colhead:last-child {
+  justify-content: flex-end;
+}
+
+/* Hidden text only: the header itself (and its full name) stays in the accessibility tree. */
+.cal-coltext:not([data-labelled="true"]),
+.cal-rowtext:not([data-labelled="true"]) {
   visibility: hidden;
 }
 
-/* Wide enough for every year label: show them all. */
-.cal-grid[data-sparse="false"] .cal-colhead {
-  visibility: visible;
-}
-
 .cal-rowhead {
-  text-align: right;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  align-self: stretch;
+  min-height: 0;
+  line-height: 1;
   padding-right: var(--space-1);
 }
 
@@ -143,14 +151,13 @@
 }
 
 .cal-tip {
-  position: absolute;
-  z-index: 5;
-  transform: translate(-50%, calc(-100% - 6px));
+  position: fixed;
+  z-index: 30;
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 180px;
-  max-width: 280px;
+  max-width: min(280px, calc(100vw - 16px));
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-1);
   background: var(--raised);
@@ -158,10 +165,6 @@
   box-shadow: 0 0 0 1px var(--border);
   font-size: 12px;
   pointer-events: none;
-}
-
-.cal-tip.below {
-  transform: translate(-50%, 6px);
 }
 
 .cal-tip em {
@@ -300,6 +303,25 @@
 
   .cal-wrap {
     overflow-x: auto;
+    scroll-padding-left: 36px;
+  }
+
+  /* Month labels stay in place while the years scroll under them. */
+  .cal-corner,
+  .cal-rowhead,
+  .enso-title {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    align-self: stretch;
+    background: var(--surface);
+    box-shadow: 2px 0 0 var(--surface);
+  }
+
+  .enso-title {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
   }
 
   .cal-grid {

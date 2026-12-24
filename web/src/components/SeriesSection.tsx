@@ -19,7 +19,7 @@ export function SeriesSection() {
   return (
     <div className="stack" data-testid="series">
       <h3 className="card-title">{t.series.title}</h3>
-      <div className="segmented stacked" role="group" aria-label={t.series.group}>
+      <div className="segmented series-options" role="group" aria-label={t.series.group}>
         {OPTIONS.map((scale) => {
           const off = scale === "reported" && reportedOff;
           return (

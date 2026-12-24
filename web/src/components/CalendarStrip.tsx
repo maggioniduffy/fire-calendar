@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { CalendarPayload } from "../api/types";
 import { divergingGradient, sequentialGradient } from "../charts/scales";
-import { format } from "../i18n";
+import { format, formatNumber } from "../i18n";
 import { hasEarlyViirsEq, modisScale } from "../state/monthStatus";
 import { usePrefs, useT } from "../state/prefs";
 import { useSelection } from "../state/SelectionContext";
@@ -58,7 +58,7 @@ export function CalendarStrip() {
     if (data.status === "error") return <p className="muted">{format(t.calendar.error, { message: data.message })}</p>;
     const { calendar, stats } = data;
     const best = stats.key_figures.most_active_month;
-    const num = (v: number) => v.toLocaleString(lang, { maximumFractionDigits: 1 });
+    const num = (v: number) => formatNumber(v, lang);
     // Sentence only from payload numbers: the most active month (stats.key_figures) and its count.
     const finding =
       best && best.value !== null

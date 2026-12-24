@@ -3,10 +3,10 @@ import type { CalendarPayload } from "../../api/types";
 import { linear, niceMax, niceTicks, yearlyTotals } from "../../charts/dashboard-scales";
 import { useT } from "../../state/prefs";
 import { MARGIN, XLabel, YAxis, useNumberFormat } from "./Axes";
-import { CHART_HEIGHT, ChartFrame, Legend } from "./ChartFrame";
+import { CHART_HEIGHT, ChartFrame, Legend, type SourceLine } from "./ChartFrame";
 import { useMonthLink } from "./link";
 
-export function YearlyChart({ cal, source, earlyViirs }: { cal: CalendarPayload; source: string; earlyViirs: boolean }) {
+export function YearlyChart({ cal, source, earlyViirs }: { cal: CalendarPayload; source: SourceLine; earlyViirs: boolean }) {
   const t = useT();
   const fmt = useNumberFormat();
   const link = useMonthLink();

@@ -1,5 +1,6 @@
 import type { CalendarPayload, MonthRow, StatsPayload, YM } from "../api/types";
 import type { UiScale } from "./selection";
+import { formatNumber } from "../i18n";
 
 /** What the inspector shows for the chosen month, derived from the /calendar and /stats answers. */
 export interface InspectorModel {
@@ -33,7 +34,7 @@ export const NO_VALUE = "—";
 
 export function formatCount(value: number | null | undefined, lang: string): string {
   if (value === null || value === undefined) return NO_VALUE;
-  return new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(value);
+  return formatNumber(value, lang);
 }
 
 /** "+13 %" from a ratio (0.1296); signed. */

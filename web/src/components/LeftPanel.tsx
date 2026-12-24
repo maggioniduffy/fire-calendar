@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { format } from "../i18n";
+import { format, formatNumber, periodMonths } from "../i18n";
 import { STATIC_MODE } from "../api/client";
 import { getCatalog, staticClient } from "../api/staticData";
 import { provinceAtPoint } from "../state/regionPicker";
@@ -241,7 +241,7 @@ export function LeftPanel() {
               {t.area.drawHint}
             </p>
             <p className="num" data-testid="draw-count">
-              {format(t.area.drawVertices, { n: draw.vertices.length })}
+              {format(t.area.drawVertices, { n: formatNumber(draw.vertices.length, lang) })}
             </p>
             {drawError && (
               <p className="field-error" role="alert" data-testid="draw-error">
@@ -301,12 +301,12 @@ export function LeftPanel() {
             <>
               <p className="num" data-testid="data-cells">
                 {format(t.area.status.ready, {
-                  cells: data.calendar.n_cells,
+                  cells: formatNumber(data.calendar.n_cells, lang),
                   start: data.calendar.period.start,
                   end: data.calendar.period.end,
                 })}
               </p>
-              <p className="muted">{format(t.area.status.source, { source: data.calendar.meta.source })}</p>
+              <p className="muted">{format(t.shortSource, periodMonths(data.calendar.meta.period))}</p>
             </>
           )}
           {boundaries && (

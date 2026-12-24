@@ -18,15 +18,22 @@ test.beforeEach(async ({ page }) => {
 test("charts render and the total equals the key figure and the sum of the months", async ({ page, api }) => {
   for (const id of ["monthly", "yearly", "season", "anomaly"]) {
     await expect(page.getByTestId(`chart-${id}`)).toBeVisible();
-    await expect(page.getByTestId(`chart-${id}-source`)).toContainText(cal.meta.source);
-    await expect(page.getByTestId(`chart-${id}-source`)).toContainText(cal.meta.period.replace("/", " \u2013 "));
+    // One short source, period and series line per chart; the full text appears once, at the end.
+    const [from, to] = (cal.meta.period as string).split("/").map((d) => d.slice(0, 7));
+    await expect(page.getByTestId(`chart-${id}-source`)).toHaveText(`NASA FIRMS, MODIS y VIIRS · ${from} a ${to} · serie VIIRS-eq`);
+    // U16: the export buttons name their chart.
+    const title = await page.getByTestId(`chart-${id}`).locator("h3").innerText();
+    await expect(page.getByTestId(`chart-${id}-csv`)).toHaveAccessibleName(`Descargar CSV: ${title}`);
+    await expect(page.getByTestId(`chart-${id}-png`)).toHaveAccessibleName(`Descargar PNG: ${title}`);
   }
+  await expect(page.getByTestId("dashboard-source")).toContainText(cal.meta.source);
+  await expect(page.getByTestId("dashboard-source")).toContainText(cal.meta.period.replace("/", " \u2013 "));
   // The tab reuses the one /calendar and /stats answer of the area: no request of its own.
   expect(api.to("/calendar")).toHaveLength(1);
   expect(api.to("/stats")).toHaveLength(1);
   const sum = (cal.months as { viirs_eq: number | null }[]).reduce((s, m) => s + (m.viirs_eq ?? 0), 0);
   expect(sum).toBeCloseTo(total, 6);
-  await expect(page.getByTestId("dashboard-total")).toHaveText(total.toLocaleString("es", { maximumFractionDigits: 1 }));
+  await expect(page.getByTestId("dashboard-total")).toHaveText(new Intl.NumberFormat("es", { maximumFractionDigits: 0, useGrouping: "always" }).format(total));
   // The band is never verified for arbitrary areas: it says so.
   await expect(page.getByTestId("dash-band-note")).toContainText("Sin verificar");
   // ENSO and day/night/FRP have no payload: no chart for them.

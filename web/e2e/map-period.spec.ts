@@ -56,7 +56,7 @@ test("zoomed range uses raw detections when the endpoint provides them", async (
   const map = page.getByTestId("map");
   const bounds = await map.boundingBox();
   if (!bounds) throw new Error("Map is not laid out");
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     await page.mouse.dblclick(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { delay: 60 });
     await expect.poll(() => api.to("/detections").length, { timeout: 5000 }).toBeGreaterThan(0).catch(() => undefined);
     if (api.to("/detections").length) break;
