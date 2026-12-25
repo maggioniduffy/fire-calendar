@@ -389,8 +389,8 @@ def build_report(res: Result) -> str:
         f"{res.run_date.isoformat()}. All numbers come from code. Do not "
         "edit by hand. Design: `plan/08-backlog.md` (SA8.4), fixed before the run; the season totals of "
         "section 1 were already known, the tests were not. "
-        "Retrospective, not an alert system. Not yet reviewed: "
-        "nothing here goes to the site.",
+        "Retrospective, not an alert system. "
+        "Not shown on the site.",
         "",
         "Source: NASA FIRMS (MODIS Terra/Aqua, VIIRS 375 m "
         "S-NPP/NOAA-20/NOAA-21), country files 2000-11..2025-12 "

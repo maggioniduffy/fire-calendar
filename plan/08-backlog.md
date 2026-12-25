@@ -11,7 +11,7 @@ reviews and verifies; Sonnet builds and tests; Haiku does long runs, research an
 |---|---|---|---|
 | SA8.1 | Dependency advisories: web lockfile and LightGBM | Sonnet | `pnpm audit` and `pip-audit` clean, or each remaining one listed with the reason; all suites green — **done 2026-12-25**: web clean (the `deck.gl` umbrella replaced by the three `@deck.gl/*` packages in use). Open: LightGBM CVE-2026-92786 has no fixed version; it needs a crafted model file and `pred_contrib`, and the code loads no model files |
 | SA8.2 | Monthly refresh with a quality check before publishing (design below) | Sonnet | Unit tests per rule, a real run against the published site, workflow reviewed — **done 2026-12-25**; the workflow itself has not run yet with the check |
-| SA8.3 | Validate the uncertainty bands per province and department | Haiku reads, Opus designs, Sonnet codes | Design fixed here before the run; `reports/08/SA8.3.md` |
+| SA8.3 | Validate the uncertainty bands per province and department | Haiku reads, Opus designs, Sonnet codes | Design fixed here before the run; `reports/08/SA8.3.md` — **validated 2026-12-25**: the published band holds for provinces (83–85 %) and fails for departments (34–48 %, nominal 80 %); method B passes in 3 of the 4 department groups. Open: SA8.3b, put it on the site |
 | SA8.4 | Report on the 2026 fire season under El Niño (association, never cause) | Haiku reads, Sonnet codes | Design fixed here before the run; `reports/08/SA8.4.md` — **done 2026-12-25**: lowest season of 2001–2026 in Argentina and Córdoba, seen by all five satellites; the frozen NOAA-20 → MODIS factor over-predicts August–September by 20.6 % (block-month coverage 71.0 %, nominal 80 %) |
 | SA8.5 | Drought and rainfall per area | Haiku researches the source | Source, license and access verified before any code |
 | SA8.6 | Compare areas, trends and province ranking | Sonnet | e2e; trend method fixed here first |
@@ -120,3 +120,21 @@ preliminary product.
 - **UI (second step).** One row in the inspector with SPI-3 and its class, source and period, and a rainfall row in
   the Dashboard. Association only: no sentence links a deficit to fire as a cause.
 - **SA5.3 (lags ONI → SPI → hot spots)** stays deferred until this is reviewed.
+
+## SA8.3b design (fixed 2026-12-25, after the SA8.3 result)
+
+The published department band covers 34–48 % instead of 80 %, so "unverified" is no longer an honest label for it.
+
+- **Provinces** keep band A, now labelled validated on 2012–2025, except where the area itself is under 70 % in the
+  report for that direction and period (CABA, Neuquén and others): those keep "unverified".
+- **Departments** use B, fitted once on 2012–2025 out-of-fold residuals (the function of SA8.3, no new parameter), frozen
+  and versioned next to the calibration. Same rule for departments under 70 %, but only monthly: with at most 14 years,
+  the yearly figure of a single department is too noisy to decide.
+- **Department, MODIS-eq, monthly** has no method that passes: the band is not drawn and the note says why.
+- **Routes.** SA8.3 validated Terra+Aqua → S-NPP and S-NPP → Terra+Aqua. Other routes (Terra only in 2000–2002, NOAA-20
+  as source) use the same method but are labelled unverified.
+- **Yearly band B** only for years whose published months are all estimated; a mixed year has none, with the reason.
+- **Drawn areas and the search box** keep A as unverified; under the size of a typical department the note adds that the
+  band is probably too narrow.
+- The site says that coverage on 2012–2025 does not prove coverage on 2000–2011.
+- `band_method` and `verified` are already in the payload: no manifest version change.
