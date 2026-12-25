@@ -1,9 +1,9 @@
 """`firecal publish check` (SA8.2): compare a fresh static export with the published one before deploying.
 
 Reads `manifest.json`, `areas.json` and the province calendars of both sides, plus the detections index of the
-newest month of the new export. When the manifest announces rainfall it also reads every area's rain file of
-the new export and the province ones of the published site. It fails closed: anything missing, unreadable or
-not JSON is a failure.
+newest month of the new export. When the manifest announces rainfall or burned area it also reads every area's
+file of that layer in the new export and the province ones of the published site. It fails
+closed: anything missing, unreadable or not JSON is a failure.
 """
 
 import json
@@ -35,7 +35,9 @@ TIMEOUT_S = 30.0
 ATTEMPTS = 3
 BACKOFF_S = 2.0
 
-NEVER_WAIVED = ("Export", "Rain files", "Size")
+# Burned area (SA8.7) comes from a committed table: published months only change with a deliberate update.
+BURNED_TOL_KM2 = 0.02
+NEVER_WAIVED = ("Export", "Rain files", "Burned files", "Size")
 _ID = re.compile(r"[a-z0-9-]+")
 _MONTH = re.compile(r"(\d{4})-(0[1-9]|1[0-2])")
 
@@ -137,6 +139,7 @@ class Side:
     provinces: list[str]
     values: dict[str, dict[str, Values]]  # scale -> province id -> month -> value
     rain: tuple[int, int] | None  # months of the rainfall the manifest announces; None: none
+    burned: tuple[int, int] | None = None  # the same for burned area
 
 
 def _values(rel: str, payload, scale: str) -> Values:
@@ -156,8 +159,8 @@ def _values(rel: str, payload, scale: str) -> Values:
     return out
 
 
-def _rain_period(manifest: dict) -> tuple[int, int] | None:
-    block = manifest.get("rain")
+def _layer_period(manifest: dict, layer: str) -> tuple[int, int] | None:
+    block = manifest.get(layer)
     if block is None:
         return None
     try:
@@ -165,9 +168,9 @@ def _rain_period(manifest: dict) -> tuple[int, int] | None:
             return None
         start, end = month_index(block["period"]["start"]), month_index(block["period"]["end"])
     except (KeyError, TypeError) as exc:
-        raise ReadError(f"manifest.json: malformed rain ({exc})") from exc
+        raise ReadError(f"manifest.json: malformed {layer} ({exc})") from exc
     if start > end:
-        raise ReadError("manifest.json: malformed rain period")
+        raise ReadError(f"manifest.json: malformed {layer} period")
     return start, end
 
 
@@ -201,12 +204,31 @@ def _rain_file(read: Reader, area: str, period: tuple[int, int]) -> Values:
     return {start + i: v for i, v in enumerate(mm)}
 
 
-def load_rain(read: Reader, areas: list[str], period: tuple[int, int]) -> tuple[dict[str, Values], list[str]]:
-    """Monthly mm per area, and the problems of the files that could not be used."""
+def _burned_file(read: Reader, area: str, period: tuple[int, int]) -> Values:
+    """Monthly km2 of `burned/{area}.json`, which must cover the announced period."""
+    rel = f"burned/{area}.json"
+    payload = read(rel)
+    start, end = period
+    try:
+        own = (month_index(payload["period"]["start"]), month_index(payload["period"]["end"]))
+        if own != period:
+            raise ReadError(f"{rel}: period differs from the manifest")
+        km2 = _series(rel, "km2", payload["km2"], end - start + 1)
+    except (KeyError, TypeError) as exc:
+        raise ReadError(f"{rel}: malformed burned area ({type(exc).__name__}: {exc})") from exc
+    if any(v is not None and v < 0 for v in km2):
+        raise ReadError(f"{rel}: negative burned area")
+    return {start + i: v for i, v in enumerate(km2)}
+
+
+def load_layer(
+    read: Reader, areas: list[str], period: tuple[int, int], read_file=_rain_file
+) -> tuple[dict[str, Values], list[str]]:
+    """Monthly values per area, and the problems of the files that could not be used."""
 
     def one(area: str) -> tuple[str, Values | None, str]:
         try:
-            return area, _rain_file(read, area, period), ""
+            return area, read_file(read, area, period), ""
         except ReadError as exc:
             return area, None, str(exc)
 
@@ -223,7 +245,7 @@ def load_side(read: Reader) -> Side:
         calibration = manifest["calibration_version"]
     except (KeyError, TypeError) as exc:
         raise ReadError(f"manifest.json: malformed ({exc})") from exc
-    rain = _rain_period(manifest)
+    rain, burned = _layer_period(manifest, "rain"), _layer_period(manifest, "burned")
     if not isinstance(calibration, str) or not calibration:
         raise ReadError("manifest.json: no calibration_version")
     listing = read("areas.json")
@@ -248,7 +270,7 @@ def load_side(read: Reader) -> Side:
     values: dict[str, dict[str, Values]] = {s: {} for s in SCALES}
     for (scale, pid), v in zip(keys, [first, *rest], strict=True):
         values[scale][pid] = v
-    return Side(start, end, calibration, set(areas), provinces, values, rain)
+    return Side(start, end, calibration, set(areas), provinces, values, rain, burned)
 
 
 # --- rules -------------------------------------------------------------------------------------------------
@@ -366,7 +388,7 @@ def rule_rain_files(read_new: Reader, new: Side) -> Result:
     """Integrity of the new export: every area has a readable rain file when the manifest announces rain."""
     if new.rain is None:
         return Result("Rain files", "PASS", "no rainfall announced")
-    _, problems = load_rain(read_new, sorted(new.areas), new.rain)
+    _, problems = load_layer(read_new, sorted(new.areas), new.rain)
     summary = f"{len(new.areas) - len(problems)} of {len(new.areas)} areas with a readable rain file"
     return _result("Rain files", problems, summary)
 
@@ -386,8 +408,8 @@ def rule_rain(read_new: Reader, read_pub: Reader, new: Side, pub: Side) -> Resul
         problems.append("the rainfall ends earlier than the published one")
     if new.rain[0] != pub.rain[0]:
         problems.append("the first rainfall month changed")
-    old, unreadable = load_rain(read_pub, pub.provinces, pub.rain)
-    now, _ = load_rain(read_new, pub.provinces, new.rain)  # unreadable new files: rule "Rain files"
+    old, unreadable = load_layer(read_pub, pub.provinces, pub.rain)
+    now, _ = load_layer(read_new, pub.provinces, new.rain)  # unreadable new files: rule "Rain files"
     problems += [f"published {e}" for e in unreadable]
     last = pub.rain[1] - HISTORY_LAG_MONTHS
     totals: dict[int, list[float]] = {}
@@ -423,6 +445,46 @@ def rule_rain(read_new: Reader, read_pub: Reader, new: Side, pub: Side) -> Resul
         f"new {span(new.rain)}, published {span(pub.rain)}; {n_values} province values up to "
         f"{month_label(last)}; largest total difference {max_national:.3%}",
     )
+
+
+def rule_burned_files(read_new: Reader, new: Side) -> Result:
+    if new.burned is None:
+        return Result("Burned files", "PASS", "no burned area announced")
+    _, problems = load_layer(read_new, sorted(new.areas), new.burned, _burned_file)
+    summary = f"{len(new.areas) - len(problems)} of {len(new.areas)} areas with a readable burned-area file"
+    return _result("Burned files", problems, summary)
+
+
+def rule_burned(read_new: Reader, read_pub: Reader, new: Side, pub: Side) -> Result:
+    """Burned area that is live must stay, not go back and keep every published month."""
+    if pub.burned is None:
+        what = "burned area is added" if new.burned else "no burned area on either side"
+        return Result("Burned area", "PASS", what)
+    if new.burned is None:
+        return Result("Burned area", "FAIL", "burned area is published and absent from the new export")
+    problems = []
+    if new.burned[1] < pub.burned[1]:
+        problems.append("the burned area ends earlier than the published one")
+    if new.burned[0] != pub.burned[0]:
+        problems.append("the first burned-area month changed")
+    old, unreadable = load_layer(read_pub, pub.provinces, pub.burned, _burned_file)
+    # Unreadable new files: rule "Burned files".
+    now, _ = load_layer(read_new, pub.provinces, new.burned, _burned_file)
+    problems += [f"published {e}" for e in unreadable]
+    n_values = 0
+    for p in sorted(old.keys() & now.keys()):
+        for m, was in sorted(old[p].items()):
+            if was is None:
+                continue
+            n_values += 1
+            value = now[p].get(m)
+            if value is None:
+                problems.append(f"{month_label(m)} {p}: {was:g} km2 published, no data now")
+            elif abs(value - was) > BURNED_TOL_KM2:
+                problems.append(f"{month_label(m)} {p}: {was:g} -> {value:g} km2")
+    if not n_values:
+        problems.append("no burned-area history to compare")
+    return _result("Burned area", problems, f"{n_values} province values kept")
 
 
 def rule_detections(read_new: Reader, new: Side) -> Result:
@@ -502,16 +564,20 @@ def run_check(
                 results.append(rule(new, pub))
         if new is None or pub is None:
             results.append(Result("Rain", "SKIP", "not checked: a side is unreadable"))
+            results.append(Result("Burned area", "SKIP", "not checked: a side is unreadable"))
         else:
             results.append(rule_rain(read_new, read_pub, new, pub))
+            results.append(rule_burned(read_new, read_pub, new, pub))
     finally:
         if own:
             client.close()
     if new is None:
         results.append(Result("Rain files", "SKIP", "not checked: the new export is unreadable"))
+        results.append(Result("Burned files", "SKIP", "not checked: the new export is unreadable"))
         results.append(Result("Detections", "SKIP", "not checked: the new export is unreadable"))
     else:
         results.append(rule_rain_files(read_new, new))
+        results.append(rule_burned_files(read_new, new))
         results.append(rule_detections(read_new, new))
     results.append(rule_size(Path(site if site is not None else new_dir)))
 

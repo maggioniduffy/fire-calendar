@@ -81,7 +81,7 @@ def test_identical_trees_pass(trees):
     assert report.ok
     assert status(report) == dict.fromkeys(
         ("Reference", "Export", "Period", "Calibration", "Areas", "History", "New months", "Rain",
-         "Rain files", "Detections", "Size"),
+         "Burned area", "Rain files", "Burned files", "Detections", "Size"),
         "PASS",
     )  # fmt: skip
 

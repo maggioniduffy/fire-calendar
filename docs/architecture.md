@@ -88,6 +88,8 @@ after it. With no cache the first run downloads every month since 1991 (about 1.
 earlier or start in another month, and at least 12 months before the published end a province may not differ by more
 than 5 % and 5 mm, nor the total of the provinces by more than 1 %; no published value may vanish. Rule `Rain files`
 (never waived): when the manifest announces rain, every area has a file with finite, non-negative values.
+Burned area has the same two rules (`Burned area`, `Burned files`), stricter: its table is committed, so any published
+month that changes fails unless the change is accepted.
 
 ## Area bands (SA8.3b)
 
