@@ -1,0 +1,212 @@
+/* Compare areas and province ranking (SA8.6). */
+
+.areas-hold {
+  flex: none;
+}
+
+/* The space is reserved on the wrapper; the chosen area's "loading" line sits at its top. */
+.areas {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  min-width: 0;
+}
+
+.areas-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cmp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.cmp-picker {
+  position: relative;
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.cmp-picker input {
+  background: var(--surface);
+  font-family: var(--font-sans);
+}
+
+.cmp-picker input:disabled {
+  opacity: 0.5;
+}
+
+.cmp-options {
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+}
+
+.cmp-options li {
+  display: flex;
+  align-items: center;
+  min-height: var(--control);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-1);
+  cursor: pointer;
+}
+
+.cmp-options li[aria-selected="true"] {
+  background: var(--ctrl);
+  color: var(--onctrl);
+}
+
+.cmp-segmented {
+  align-self: flex-start;
+  max-width: 100%;
+  background: var(--surface);
+}
+
+.cmp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cmp-chips li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  padding-left: var(--space-3);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+}
+
+.cmp-chips li:first-child {
+  padding-right: var(--space-3);
+}
+
+.cmp-remove {
+  min-width: var(--control);
+  min-height: var(--control);
+  border: 0;
+  border-radius: var(--radius-2);
+  background: transparent;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.cmp-read {
+  display: block;
+}
+
+/* Series identity: shape (Marker) and colour; the name is always written next to them. */
+.cmp-s0 {
+  --series: var(--text);
+}
+.cmp-s1 {
+  --series: var(--dash-viirs);
+}
+.cmp-s2 {
+  --series: var(--dash-pos);
+}
+
+.cmp-mark {
+  fill: var(--series);
+  stroke: var(--series);
+  stroke-width: 1;
+}
+
+.cmp-mark.cmp-hollow {
+  fill: var(--surface);
+  stroke-width: 1.5;
+}
+
+.cmp-line {
+  stroke: var(--series);
+  stroke-width: 1.5;
+}
+
+.cmp-label {
+  fill: var(--text);
+  font: 500 12px var(--font-sans);
+}
+
+.cmp-incomplete {
+  fill: var(--muted);
+  fill-opacity: 0.16;
+}
+
+.rank {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.rank th,
+.rank td {
+  padding: 0 var(--space-1);
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  vertical-align: middle;
+}
+
+.rank thead th {
+  vertical-align: bottom;
+}
+
+.rank th:first-child {
+  text-align: left;
+}
+
+.rank button {
+  width: 100%;
+  min-height: var(--control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: transparent;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.rank th button {
+  font-weight: 600;
+}
+
+.rank tbody th button {
+  font-weight: 400;
+}
+
+.rank-arrow {
+  display: inline-block;
+  min-width: 1.2em;
+  font-size: 9px;
+}
+
+.rank-flag {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* The chosen province: a raised row with an accent bar (and aria-current on its button). */
+.rank tr.is-current {
+  background: var(--surface);
+}
+
+.rank tr.is-current th {
+  box-shadow: inset 4px 0 0 var(--accent), inset 5px 0 0 var(--casing);
+  padding-left: var(--space-3);
+}
+
+.rank tr.is-current th button {
+  font-weight: 600;
+}

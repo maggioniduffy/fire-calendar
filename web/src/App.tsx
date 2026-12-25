@@ -7,7 +7,7 @@ import { Inspector } from "./components/Inspector";
 import { CalendarStrip } from "./components/CalendarStrip";
 import { PanelResizer, usePanelWidth } from "./components/PanelResizer";
 import { StripResizer, useStripHeight } from "./components/StripResizer";
-import { Dashboard } from "./components/dashboard/Dashboard";
+import { DashboardTab } from "./components/dashboard/DashboardTab";
 import { useT } from "./state/prefs";
 
 const MapView = lazy(() => import("./components/MapView"));
@@ -17,7 +17,7 @@ const tabs: readonly Tab[] = ["map", "dashboard"];
 
 export function App() {
   const t = useT();
-  const [tab, setTab] = useState<Tab>("map");
+  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).has("compare") ? "dashboard" : "map"));
   const { height, setHeight } = useStripHeight();
   const { width, setWidth } = usePanelWidth();
 
@@ -69,7 +69,7 @@ export function App() {
           aria-labelledby="tab-dashboard"
           hidden={tab !== "dashboard"}
         >
-          <Dashboard />
+          <DashboardTab />
         </div>
       </main>
       <Inspector />

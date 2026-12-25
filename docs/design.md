@@ -106,6 +106,29 @@ Dashboard shows the selected area as a grid of chart cards on `--raised`, built 
 - Not shown, because no payload provides them yet: day/night split, FRP distribution, ENSO phase and drought. They
   stay hidden (see "Only what works").
 
+### Compare areas and province ranking
+
+Two parts at the end of the Dashboard tab, after its source line, in the chart-card style (SA8.6). They use the
+published province and department files, so the local API app shows one sentence saying they are not available. They
+request data only once within 300 px of the viewport, at most 6 files at a time, cached; leaving the tab aborts.
+
+- **Compare areas:** the current area plus up to 2 provinces or departments. A search box (accents and case ignored;
+  arrows, Enter, Escape) adds one; chips show the areas and remove the added ones. Unit: hot spots or per 1,000 km²
+  (`areas.json` area). All areas follow the page's series. Monthly: one panel per area on one shared value axis;
+  dashed = estimated, hollow point = provisional. Yearly: one line per area over complete years; an incomplete year is
+  a separate hollow mark on a shaded column, never joined as a total. An area is told apart by marker shape (circle,
+  square, triangle) and colour, always with its name beside it. Both charts have `CSV` / `PNG`.
+- **URL:** `compare=id,id`, `area=<current area>` next to it and `unit=km2`; unknown ids are ignored; adding,
+  removing and the unit push a history entry. A link with `compare` opens on the Dashboard. Without these parameters
+  nothing changes.
+- **Province ranking:** the 24 provinces for the chosen month or its year (switch): hot spots, per 1,000 km² (default
+  order, descending) and "× mediana", the value over the province's own median (the app's baseline: complete years
+  without the chosen one). Sortable header buttons with `aria-sort`; missing values are a dash and always last. A
+  partial year is summed and said to be partial, with no ratio. The current province has an accent bar; choosing a
+  province selects it and the table stays where it was. A province whose file fails is named, with "Reintentar".
+- **Words:** counts depend on size, land cover and farming use. No "worst" or "best", no alert styling, no cause.
+  The trend result (SA8.6) is one sentence in the compare card: no slopes, arrows or percentages.
+
 ### Calendar
 
 - Labels never collide: when rows are short only every 2nd or 3rd month is labelled (from January); year labels

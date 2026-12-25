@@ -1,6 +1,8 @@
 import type { Messages } from "./index";
+import areas from "./areas.en";
 
 const en: Messages = {
+  areas,
   app: {
     title: "Fire calendar",
     headerTitle: "Fire Calendar - NASA Space Apps Challenge",

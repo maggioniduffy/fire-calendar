@@ -1,5 +1,7 @@
 // Spanish is the primary UI language. Every UI string lives here and in en.ts.
+import areas from "./areas.es";
 const es = {
+  areas,
   app: {
     title: "Calendario de fuego",
     headerTitle: "Calendario de fuego - NASA Space Apps Challenge",
