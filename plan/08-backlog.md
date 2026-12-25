@@ -182,3 +182,14 @@ Reviewed: the November 2026 extremes are what the source files hold (San Juan, S
   1.5 "more", 1.5 or above "much more". From ±2.5 the text adds that 30 reference years cannot size a value that rare.
 - **Refresh.** A CHIRPS outage never blocks the site: the refresh warns and continues with the cached table. The publish
   check fails if rainfall that was live disappears or its history changes, like the other data.
+
+## SA8.6 trend result and what the site says (2026-12-25, after review)
+
+`reports/08/SA8.6.md`: no trend detected in any of the 25 areas. Argentina (−34 % per decade, p 0.020), Buenos Aires,
+Córdoba (−63 %, p 0.018), Santiago del Estero and Chaco fall below 5 % one by one, and none does after the adjustment for 25 tests (lowest
+adjusted p 0.10). The rule was fixed before the run and is not changed now. The test also finds too many trends on
+autocorrelated noise (8–14 % instead of 5 %), one more reason not to relax it.
+
+The site shows no slopes and no arrows: one sentence in the comparison view says that 20 years of MODIS do not
+allow a trend to be told apart from year-to-year variation, that this is not proof of no change, and links the method.
+Revisit with more years.

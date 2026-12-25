@@ -11,6 +11,7 @@ from firecal.stages.harmonize.series_cli import series_app
 from firecal.stages.publish.cli import boundaries_app, publish_app
 from firecal.stages.rain.cli import rain_app
 from firecal.stages.season.cli import season_app
+from firecal.stages.trends.cli import trends_app
 
 app = typer.Typer(no_args_is_help=True, help="Harmonized MODIS + VIIRS fire calendar.")
 
@@ -24,6 +25,7 @@ app.add_typer(boundaries_app, name="boundaries", help="Administrative boundaries
 app.add_typer(publish_app, name="publish", help="Static export for the online demo (SA7.2).")
 app.add_typer(season_app, name="season", help="Fire season reports (SA8.4).")
 app.add_typer(rain_app, name="rain", help="CHIRPS rainfall and SPI per area (SA8.5).")
+app.add_typer(trends_app, name="trends", help="Yearly trends per area (SA8.6).")
 
 
 @app.callback()
