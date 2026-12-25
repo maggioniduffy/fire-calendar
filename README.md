@@ -220,10 +220,16 @@ cd web && pnpm e2e    # Playwright end-to-end tests
 
 ## Live demo
 
-<https://fire-calendar.pages.dev/> (Cloudflare Pages), a static build deployed by the manual workflow
+<https://fire-calendar.pages.dev/> (Cloudflare Pages), a static build deployed by the workflow
 [deploy-demo](.github/workflows/deploy-demo.yml). The published version offers provinces and departments only;
-custom areas (circle, drawn polygon) need the local app. It does not update by itself: the deploy of 2026-11-16
-has data to 2026-10.
+custom areas (circle, drawn polygon) need the local app.
+
+The workflow refreshes the site monthly (on the 6th, UTC) and can also be run by hand. Before deploying,
+`firecal publish check` compares the fresh export with the live one; if any rule fails, nothing is published and
+the run is marked as failed. A legitimate change (new calibration, reprocessed history) needs a manual run with
+`accept_changes`. GitHub
+[disables scheduled workflows](https://docs.github.com/actions/managing-workflow-runs/disabling-and-enabling-a-workflow)
+in public repositories after 60 days without repository activity; re-enable it in the Actions tab.
 
 ## UI language
 

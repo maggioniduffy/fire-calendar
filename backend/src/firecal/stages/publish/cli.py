@@ -1,4 +1,4 @@
-"""`firecal publish export` and `firecal boundaries fetch` (SA7.2)."""
+"""`firecal publish export`, `publish check` (SA8.2) and `firecal boundaries fetch` (SA7.2)."""
 
 from pathlib import Path
 from typing import Annotated
@@ -9,6 +9,7 @@ from firecal import paths
 from firecal.io import enso as enso_io
 from firecal.stages.publish import boundaries as bnd
 from firecal.stages.publish.areas import build_areas
+from firecal.stages.publish.check import run_check
 from firecal.stages.publish.export import PreloadedStore, export_static
 
 publish_app = typer.Typer(no_args_is_help=True, help="Static export for the online demo (SA7.2).")
@@ -76,3 +77,26 @@ def export_cmd(
     )
     for s in summary.skipped:
         typer.echo(f"skipped: {s['name']}: {s['reason']}")
+
+
+@publish_app.command("check")
+def check_cmd(
+    new: Annotated[Path, typer.Option(help="Fresh static export")],
+    published: Annotated[str, typer.Option(help="Published export: URL or directory")],
+    accept_changes: Annotated[
+        bool, typer.Option("--accept-changes", help="Report failures without blocking (Size never waived)")
+    ] = False,
+    site: Annotated[
+        Path | None, typer.Option(help="Deployable tree for the Size rule; default: --new")
+    ] = None,
+    summary: Annotated[Path | None, typer.Option(help="Append the Markdown table to this file")] = None,
+) -> None:
+    """Compare a fresh export with the published one; exit 1 when it must not be published (SA8.2)."""
+    report = run_check(new, published, accept_changes=accept_changes, site=site)
+    for line in report.lines():
+        typer.echo(line)
+    if summary is not None:
+        with summary.open("a", encoding="utf-8") as f:
+            f.write(report.markdown())
+    if not report.ok:
+        raise typer.Exit(1)

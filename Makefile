@@ -1,4 +1,4 @@
-.PHONY: install dev dev-api web test lint format backend-test backend-lint web-test web-lint data static-export static-site
+.PHONY: install dev dev-api web test lint format backend-test backend-lint web-test web-lint data static-export static-site publish-check
 
 install:
 	cd backend && uv sync
@@ -50,6 +50,11 @@ static-site:
 	mkdir data/publish/site
 	cd web/dist && find . -mindepth 1 -maxdepth 1 ! -name static-e2e -exec cp -r {} ../../data/publish/site/ \;
 	cp -r data/publish/static data/publish/site/data
+
+# Compare the export with the published site (SA8.2); non-zero exit means "do not publish".
+PUBLISHED ?= https://fire-calendar.pages.dev/data
+publish-check:
+	cd backend && uv run firecal publish check --new ../data/publish/static --published $(PUBLISHED)
 
 web-test:
 	cd web && pnpm test
