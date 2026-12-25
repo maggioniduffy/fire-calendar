@@ -31,6 +31,27 @@ Docs: [architecture](docs/architecture.md), [design](docs/design.md), [validatio
 If something slips, cut in this order: Dashboard tab (SA4.8), lag analysis SA5.5 (the ENSO phase row stays),
 LightGBM (the scale factor stays), NRT.
 
+## Backlog
+
+From the project audit of 2026-12-24. Its findings 1, 2, 4, 5 and 6 were fixed in PR 17; nothing below is started.
+
+Left from the audit:
+
+- **Scheduled data refresh** (finding 3): `deploy-demo` is manual, so the published data only advances when it is run.
+- **Dependency advisories** (finding 7): 9 in the web packages (3 in production) and 1 in LightGBM, as counted on
+  2026-12-24. The phone layout part of this finding was fixed in SA4.16 and SA4.17.
+
+Possible additions, in suggested order:
+
+1. Automatic monthly update with a quality check before publishing (also closes finding 3).
+2. Validate the uncertainty bands per province and department; today they are shown as "unverified". The main
+   scientific gap.
+3. Report on the 2026 fire season under a strong El Niño (association, never cause); it also validates the series.
+4. Drought and rainfall per area (deferred in phase 5); a requirement for phase 6.
+5. Compare areas and see trends, with a ranking of provinces.
+6. Burned area (MCD64A1) next to the hot spots; the download code exists (`firecal.io.burned_area`).
+7. Hot-spot CSV download and a shareable card in the published version.
+
 ## Progress
 
 - 2026-11-14: repo split from clima-ideas (formerly `space-apps/` on branch
