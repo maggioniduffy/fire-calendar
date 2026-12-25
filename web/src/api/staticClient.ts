@@ -14,6 +14,8 @@ import type {
   ExportRequest,
   KeyFigures,
   MapCell,
+  RainPayload,
+  RainRequest,
   StatsPayload,
   StatsRequest,
 } from "./types";
@@ -28,6 +30,8 @@ export interface Manifest {
   default_area: string;
   boundaries: { source: string; license: string; attribution: string; url: string; sha256: string };
   skipped: { name: string; reason: string }[];
+  /** Additive: absent in exports without rainfall (SA8.5). */
+  rain?: { available: boolean; period: { start: string; end: string }; source: string; license: string };
   detections?: { available: boolean; fields: string[]; tile_deg: number; months: number; source: string; note: string };
 }
 
@@ -201,6 +205,7 @@ export interface StaticClient {
   postStats(req: StatsRequest, signal?: AbortSignal): Promise<StatsPayload>;
   postExport(req: ExportRequest, signal?: AbortSignal): Promise<Response>;
   getCells(req: CellsRequest, signal?: AbortSignal): Promise<CellsPayload>;
+  postRain(req: RainRequest, signal?: AbortSignal): Promise<RainPayload>;
   getDetections(req: CellsRequest & { bbox: BBox }, signal?: AbortSignal): Promise<DetectionsPayload>;
   /** Every raw detection inside the area outline for the map period; aborting `signal` cancels the requests. */
   getHotspots(req: CellsRequest, signal: AbortSignal, onProgress?: (done: number, total: number) => void): Promise<Hotspots>;
@@ -315,6 +320,12 @@ export function createStaticClient(base: string, fetchFn: typeof fetch = (...a) 
     areas: async (signal) => (await json<{ areas: RegionInfo[] }>("areas.json", signal)).areas,
     region: (id, signal) => json<RegionDetail>(`areas/${id}.json`, signal),
     postCalendar: async (req, signal) => json<CalendarPayload>(`calendar/${regionId(req)}/${scaleOf(req)}.json`, signal),
+    async postRain(req, signal) {
+      const id = regionId(req);
+      const manifest = await json<Manifest>("manifest.json", signal);
+      if (!manifest.rain?.available) throw new ApiError(404, "rainfall is not published");
+      return json<RainPayload>(`rain/${id}.json`, signal);
+    },
     async postStats(req, signal) {
       const file = await json<StatsFile>(`stats/${regionId(req)}/${scaleOf(req)}.json`, signal);
       return buildStats(file, req.ref);

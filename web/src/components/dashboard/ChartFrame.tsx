@@ -24,12 +24,14 @@ interface Props {
   readout?: ReactNode;
   /** The stats answer for the chosen month is still loading: the chart shows the previous one, dimmed. */
   pending?: boolean;
+  /** Takes the whole row of the grid, so that charts stacked under each other share their time axis. */
+  wide?: boolean;
   /** Receives the measured width of the chart area. */
   children: (width: number) => ReactNode;
 }
 
 /** Card around one chart: title, source line, legend, the SVG, notes and the PNG / CSV buttons. */
-export function ChartFrame({ id, title, source, csv, legend, note, readout, pending, children }: Props) {
+export function ChartFrame({ id, title, source, csv, legend, note, readout, pending, wide, children }: Props) {
   const t = useT();
   const area = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
@@ -52,7 +54,7 @@ export function ChartFrame({ id, title, source, csv, legend, note, readout, pend
   };
 
   return (
-    <section className={pending ? "dash-chart is-pending" : "dash-chart"} aria-busy={pending || undefined} aria-labelledby={`dash-${id}-title`} data-testid={`chart-${id}`}>
+    <section className={["dash-chart", pending && "is-pending", wide && "is-wide"].filter(Boolean).join(" ")} aria-busy={pending || undefined} aria-labelledby={`dash-${id}-title`} data-testid={`chart-${id}`}>
       <header className="dash-chart-head">
         <h3 id={`dash-${id}-title`} className="dash-chart-title">
           {title}

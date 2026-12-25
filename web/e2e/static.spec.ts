@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { setPreference } from "./api";
+import { syntheticRain } from "./rain";
 
 /**
  * SA7.2 static mode: the app built with VITE_DATA_URL=/data reads the SYNTHETIC export tree
@@ -225,4 +226,50 @@ test("card in static mode names the province and flags the provisional month", a
   await expect(preview).toHaveAttribute("alt", /provisorio/);
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("card-download").click()]);
   expect(download.suggestedFilename()).toBe(`firecal_card_${NORTE}_2014-12.png`);
+});
+
+/** The committed export has no `rain` block (an old export); these tests declare it and serve it by route. */
+async function publishRain(page: Page) {
+  await page.route("**/data/manifest.json", async (route) => {
+    const manifest = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...manifest, rain: { available: true, period: { start: "2004-10", end: "2014-11" } } } });
+  });
+  await page.route("**/data/rain/*.json", (route) =>
+    route.fulfill({ json: syntheticRain("2014-11", route.request().url().includes(NORTE) ? 2 : 1) }),
+  );
+}
+
+test("static mode: an export without rainfall shows none and asks for no rain file", async ({ page }) => {
+  const requests = await open(page);
+  await expect(page.getByTestId("fig-count")).toBeVisible();
+  await page.getByRole("tab", { name: "Tablero" }).click();
+  await expect(page.getByTestId("chart-monthly")).toBeVisible();
+  await expect(page.getByTestId("chart-rain")).toHaveCount(0);
+  await expect(page.getByTestId("rain-figures")).toHaveCount(0);
+  expect(requests.filter((p) => p.includes("/rain"))).toEqual([]);
+});
+
+test("static mode: rain/{id}.json is read once per area and follows the area", async ({ page }) => {
+  await publishRain(page);
+  const requests = await open(page);
+  const rain = () => requests.filter((p) => p.startsWith("/data/rain/"));
+  await expect(page.getByTestId("fig-spi")).toHaveText("—"); // 2014-12, later than the rainfall
+  await expect(page.getByTestId("rain-note")).toContainText("2014-11");
+  await page.locator('[data-ym="2014-11"]').click();
+  const first = await page.getByTestId("fig-rain").innerText();
+  await page.getByTestId("area-department").selectOption(NORTE);
+  await expect(page.getByTestId("area-name")).toHaveText("Norte (SYNTHETIC)");
+  await expect(page.getByTestId("fig-rain")).not.toHaveText(first);
+  await page.getByTestId("area-department").selectOption("");
+  await expect(page.getByTestId("fig-rain")).toHaveText(first);
+  await page.getByRole("tab", { name: "Tablero" }).click();
+  await expect(page.getByTestId("chart-rain")).toBeVisible();
+  expect(rain()).toEqual([`/data/rain/${PROVINCE}.json`, `/data/rain/${NORTE}.json`]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  for (const theme of ["light", "dark"] as const) {
+    await setPreference(page, `theme-${theme}`);
+    const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(r.violations.map((v) => v.id)).toEqual([]);
+  }
 });

@@ -5,6 +5,8 @@ import type {
   CellsRequest,
   DetectionsPayload,
   ExportRequest,
+  RainPayload,
+  RainRequest,
   StatsPayload,
   StatsRequest,
 } from "./types";
@@ -47,6 +49,12 @@ export async function postCalendar(req: CalendarRequest, signal?: AbortSignal): 
 export async function postStats(req: StatsRequest, signal?: AbortSignal): Promise<StatsPayload> {
   if (STATIC_MODE) return staticClient.postStats(req, signal);
   return (await post("/stats", req, signal)).json() as Promise<StatsPayload>;
+}
+
+/** Rainfall of the area (SA8.5); `ApiError` 404 or 503 when this deployment publishes none. */
+export async function postRain(req: RainRequest, signal?: AbortSignal): Promise<RainPayload> {
+  if (STATIC_MODE) return staticClient.postRain(req, signal);
+  return (await post("/rain", req, signal)).json() as Promise<RainPayload>;
 }
 
 /** CSV download; the caller reads the body and `Content-Disposition` (SA4.6). */
