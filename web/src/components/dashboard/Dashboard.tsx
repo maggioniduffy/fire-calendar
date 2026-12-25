@@ -6,6 +6,7 @@ import { usePrefs, useT } from "../../state/prefs";
 import { useSelection } from "../../state/SelectionContext";
 import { useNumberFormat } from "./Axes";
 import { AnomalyChart } from "./AnomalyChart";
+import { BurnedChart } from "./BurnedChart";
 import { LinkContext, type Hover, type MonthLink } from "./link";
 import { MonthlyChart } from "./MonthlyChart";
 import { SeasonChart } from "./SeasonChart";
@@ -67,6 +68,7 @@ export function Dashboard() {
           <SeasonChart cal={cal} stats={stats} source={line} pending={statsPending} />
           <AnomalyChart cal={cal} stats={stats} source={line} pending={statsPending} />
         </div>
+        <BurnedChart cal={cal} />
         <p className="dash-source muted" data-testid="dashboard-source">
           {source}
         </p>

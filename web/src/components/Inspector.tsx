@@ -12,6 +12,7 @@ import {
 import { earlyViirsEq, estimateCase, statusView } from "../state/monthStatus";
 import { usePrefs, useT } from "../state/prefs";
 import { useSelection } from "../state/SelectionContext";
+import { BurnedRow } from "./BurnedRow";
 import { Downloads } from "./Downloads";
 
 /** A " · "-joined value that may wrap between its parts: the separator travels with the part after it. */
@@ -218,6 +219,7 @@ export function Inspector() {
   return (
     <section className="inspector card" aria-labelledby="inspector-title" data-testid="inspector">
       <AreaFigures />
+      <BurnedRow />
       <Downloads />
     </section>
   );

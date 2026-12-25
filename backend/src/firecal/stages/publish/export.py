@@ -22,6 +22,8 @@ import pandas as pd
 import pyarrow.parquet as pq
 from pydantic import ValidationError
 
+from firecal.stages.burned import service as burned_service
+from firecal.stages.burned.table import BurnedTable
 from firecal.stages.calendar.area import ARG_BBOX, PolygonArea, describe
 from firecal.stages.calendar.cells import _outline
 from firecal.stages.calendar.climatology import climatology, last_available
@@ -51,7 +53,7 @@ from firecal.stages.rain.table import RainTable
 VERSION = 1
 SCALES = ("viirs_eq", "modis_eq")
 DEFAULT_AREA = "p-cordoba"
-SUBTREES = ("calendar", "stats", "export", "areas", "cells", "rain")
+SUBTREES = ("calendar", "stats", "export", "areas", "cells", "rain", "burned")
 
 
 class PreloadedStore(SeriesStore):
@@ -142,6 +144,7 @@ class _State:
     enso: pd.DataFrame | None
     out: Path
     rain: RainTable | None = None
+    burned: BurnedTable | None = None
 
 
 _STATE: _State | None = None
@@ -181,6 +184,9 @@ def process_area(a: AreaDef) -> dict:
     if st.rain is not None:
         rain = rain_service.payload_for_cells(st.rain, r0.cell_lat, r0.cell_lon)
         write_atomic(st.out / "rain" / f"{a.id}.json", dumps(rain))
+    if st.burned is not None:
+        burned = burned_service.payload_for_cells(st.burned, r0.cell_lat, r0.cell_lon)
+        write_atomic(st.out / "burned" / f"{a.id}.json", dumps(burned))
     desc = describe(area)
     return {
         "id": a.id,
@@ -362,6 +368,7 @@ def export_static(
     detections_dir: Path | None = None,
     detections_tile_deg: float = 5,
     rain: RainTable | None = None,
+    burned: BurnedTable | None = None,
 ) -> Summary:
     """Write the static tree under `out`. `only` restricts the areas (manifest and areas.json list those)."""
     global _STATE
@@ -372,7 +379,7 @@ def export_static(
         raise ValueError(f"unknown area ids: {sorted(missing)}")
     store.national()
     store.coverage()  # read once, before forking the workers
-    _STATE = _State(store, enso, out, rain)
+    _STATE = _State(store, enso, out, rain, burned)
     if workers > 1:
         with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("fork")) as pool:
             rows = list(pool.map(process_area, todo, chunksize=4))
@@ -398,6 +405,9 @@ def export_static(
     if only is None:
         ids = {r["id"] for r in done}
         _prune(out, ids, ids if rain is not None else set())
+        for f in (out / "burned").glob("*.json"):
+            if burned is None or f.stem not in ids:
+                f.unlink()
     meta = store.meta()
     m = store.manifest
     manifest = {
@@ -433,6 +443,14 @@ def export_static(
             "period": rain_service.period(rain),
             "source": info["source"],
             "license": info["license"],
+        }
+    if burned is not None:  # additive, like `rain`
+        info = burned_service.meta()
+        manifest["burned"] = {
+            "available": True,
+            "period": burned_service.period(burned),
+            "source": info["source"],
+            "doi": info["doi"],
         }
     write_atomic(out / "manifest.json", dumps(manifest))
     n_files, size = _tree_stats(out)

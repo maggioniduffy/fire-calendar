@@ -1,0 +1,48 @@
+{
+ "product": "MCD64A1.061",
+ "doi": "10.5067/MODIS/MCD64A1.061",
+ "layer": "Burn Date",
+ "source_url": "https://lpdaac.usgs.gov/products/mcd64a1v061/",
+ "license": "CC0 (NASA ESDIS data without a use restriction); cite the dataset and acknowledge NASA",
+ "citation": "Giglio, Justice, Boschetti and Roy, MODIS/Terra+Aqua Burned Area Monthly L3 Global 500m SIN Grid V061, NASA LP DAAC, https://doi.org/10.5067/MODIS/MCD64A1.061",
+ "grid_deg": 0.1,
+ "pixel_area_km2": 0.214659,
+ "boundaries_sha256": "cedee8710e49d9017327fc1d4b2dc536e95a82317dc94c3bac8d9404af6bf771",
+ "tiles": [
+  "h11v11",
+  "h11v12",
+  "h12v11",
+  "h12v12",
+  "h12v13",
+  "h13v11",
+  "h13v12",
+  "h13v13",
+  "h13v14",
+  "h14v14"
+ ],
+ "land_month": "2026-10",
+ "period": {
+  "start": "2000-11",
+  "end": "2026-10"
+ },
+ "months": 312,
+ "copied_from": {
+  "path": "data/interim/burned/mcd64a1_0.1.parquet",
+  "sha256": "f7e2113a99656cd4453ed029b4ab1a68d8c5345a96a8bd464eaafcdbd7d11d6e",
+  "gridded": "2026-12-25T22:55:25Z"
+ },
+ "appended": [],
+ "files": {
+  "mcd64a1_0.1.parquet": {
+   "bytes": 1594129,
+   "rows": 651327,
+   "sha256": "f7e2113a99656cd4453ed029b4ab1a68d8c5345a96a8bd464eaafcdbd7d11d6e"
+  },
+  "land_0.1.parquet": {
+   "bytes": 114551,
+   "rows": 28670,
+   "sha256": "985ed93506c246c8eb02deebac28be62d7d3edc58656ba5a9bb22fee0eb08341"
+  }
+ },
+ "generated": "2026-12-25T23:40:04Z"
+}

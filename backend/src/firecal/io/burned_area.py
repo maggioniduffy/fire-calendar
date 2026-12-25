@@ -18,7 +18,7 @@ import time
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -35,7 +35,9 @@ from firecal.stages.grid.grid import cell_ids
 CMR_URL = "https://cmr.earthdata.nasa.gov/search/granules.json"
 SHORT_NAME, VERSION = "MCD64A1", "061"
 FIRST_YM = (2000, 11)  # first MCD64A1 month
-LAST_YM = (2025, 12)
+LAST_YM = (2025, 12)  # end of the SA2.9 report; the download default is `last_complete_month`
+DOI = "10.5067/MODIS/MCD64A1.061"
+INFO_URL = "https://lpdaac.usgs.gov/products/mcd64a1v061/"
 
 # MODIS sinusoidal grid (spherical, R in m) and the 500 m product layout (2400 x 2400 pixels per tile).
 EARTH_R = 6371007.181
@@ -142,6 +144,48 @@ def grid_tile(path: Path, geom=None, res: float = 0.1) -> pd.DataFrame:
         ok = inside
     vals = burn[rows, cols]
     return aggregate_cells(lat[ok], lon[ok], vals[ok] > 0, vals[ok] == UNMAPPED, ym, res)
+
+
+def sum_cells(rows: pd.DataFrame) -> pd.DataFrame:
+    """Add the per-tile counts of each cell and month (`OUT_SCHEMA` columns, sorted)."""
+    if rows.empty:
+        return pd.DataFrame({c.name: pd.Series(dtype=c.type.to_pandas_dtype()) for c in OUT_SCHEMA})
+    g = rows.groupby(["cell_id", "ym"], sort=True, as_index=False).agg(
+        burned_px=("burned_px", "sum"),
+        burned_km2=("burned_km2", "sum"),
+        unmapped_px=("unmapped_px", "sum"),
+    )
+    return g.astype({"cell_id": "int64", "ym": "int32", "burned_px": "int32", "unmapped_px": "int32"})
+
+
+def land_tile(path: Path, geom=None, res: float = 0.1, chunk: int = 200) -> pd.DataFrame:
+    """Land pixels (everything but water) per cell of one granule, clipped like `grid_tile`."""
+    import shapely
+
+    _, _, _, h, v = parse_title(path.name)
+    burn = read_burn_date(path)
+    totals: list[pd.Series] = []
+    for r0 in range(0, burn.shape[0], chunk):  # in strips, to bound memory
+        rows, cols = np.nonzero(burn[r0 : r0 + chunk] != WATER)
+        if len(rows) == 0:
+            continue
+        lat, lon = pixel_centers(h, v, rows + r0, cols)
+        ok = tile_bounds_valid(lat, lon)
+        if geom is not None:
+            minx, miny, maxx, maxy = geom.bounds
+            ok &= (lon >= minx) & (lon <= maxx) & (lat >= miny) & (lat <= maxy)
+            ok[ok] = shapely.contains_xy(geom, lon[ok], lat[ok])
+        if ok.any():
+            totals.append(pd.Series(cell_ids(lat[ok], lon[ok], res)).value_counts())
+    if not totals:
+        return pd.DataFrame({"cell_id": pd.Series(dtype="int64"), "land_px": pd.Series(dtype="int64")})
+    s = pd.concat(totals).groupby(level=0).sum().sort_index()
+    return pd.DataFrame({"cell_id": s.index.to_numpy(np.int64), "land_px": s.to_numpy(np.int64)})
+
+
+def last_complete_month(today: date | None = None) -> tuple[int, int]:
+    d = today or datetime.now(UTC).date()
+    return (d.year, d.month - 1) if d.month > 1 else (d.year - 1, 12)
 
 
 # ---------------------------------------------------------------- download
@@ -390,18 +434,7 @@ def grid_burned(
             parts.append(df)
             if log and i % 500 == 0:
                 log(f"  {i} of {len(files)} tiles gridded")
-    allp = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
-    if len(allp):
-        g = allp.groupby(["cell_id", "ym"], sort=True, as_index=False).agg(
-            burned_px=("burned_px", "sum"),
-            burned_km2=("burned_km2", "sum"),
-            unmapped_px=("unmapped_px", "sum"),
-        )
-        g["burned_px"] = g["burned_px"].astype("int32")
-        g["unmapped_px"] = g["unmapped_px"].astype("int32")
-        g["ym"] = g["ym"].astype("int32")
-    else:
-        g = pd.DataFrame({c.name: pd.Series(dtype=c.type.to_pandas_dtype()) for c in OUT_SCHEMA})
+    g = sum_cells(pd.concat(parts, ignore_index=True) if parts else pd.DataFrame())
     table = pa.Table.from_pandas(g, schema=OUT_SCHEMA, preserve_index=False).replace_schema_metadata(
         {
             "source": f"{SHORT_NAME}.{VERSION} (LP DAAC), Burn Date layer",
@@ -447,7 +480,7 @@ def argentina_bbox() -> tuple[float, float, float, float]:
 def download_cmd(
     workers: Annotated[int, typer.Option(help="Parallel downloads (4-8).")] = 6,
     start: Annotated[str, typer.Option(help="First month, YYYY-MM.")] = "2000-11",
-    end: Annotated[str, typer.Option(help="Last month, YYYY-MM.")] = "2025-12",
+    end: Annotated[str | None, typer.Option(help="Default: the last complete month.")] = None,
     verify: Annotated[bool, typer.Option(help="Re-hash existing files against the manifest.")] = False,
     limit: Annotated[int | None, typer.Option(help="Only the first N granules (testing).")] = None,
 ) -> None:
@@ -455,7 +488,7 @@ def download_cmd(
     t0 = time.time()
     bbox = argentina_bbox()
     s = tuple(int(x) for x in start.split("-"))
-    e = tuple(int(x) for x in end.split("-"))
+    e = tuple(int(x) for x in end.split("-")) if end else last_complete_month()
     grans = cmr_granules(bbox, s, e)
     if limit:
         grans = grans[:limit]

@@ -52,7 +52,7 @@ manifest. The API validates the manifest with pydantic and serves only files lis
 ## API
 
 `GET /health` · `GET /layers` · `GET /layers/{id}` · `GET /layers/{id}/data` · `POST /calendar` ·
-`POST /stats` · `POST /cells` · `POST /detections` · `POST /export.csv` (phase 3) · `POST /rain` (SA8.5).
+`POST /stats` · `POST /cells` · `POST /detections` · `POST /export.csv` (phase 3) · `POST /rain` (SA8.5) · `POST /burned` (SA8.7).
 
 `/cells` returns positive 0.1° cell counts; `/detections` returns raw FIRMS points and requires a `bbox`. Both
 accept one `month` (`YYYY-MM`), a contiguous `start`/`end` range (`YYYY-MM`), or a season defined by distinct
@@ -80,6 +80,24 @@ Before `make data`, restore with `actions/cache/restore` (`path: data/interim/ra
 `key: rain-chirps3-v1-${{ github.run_id }}`, `restore-keys: rain-chirps3-v1-`); after it, save with
 `actions/cache/save` under the same path and key. With no cache the first run downloads every month since 1991
 (about 1.7 GB).
+
+## Burned area (SA8.7)
+
+MCD64A1 files are behind an Earthdata login, so the site does not build them: the national table is committed in
+`backend/reference/burned` (`mcd64a1_0.1.parquet`, a byte copy of `data/interim/burned`, plus the months appended
+later; `land_0.1.parquet`, land pixels per 0.1° cell; `provenance.json`). Rows are sparse: an absent cell of a month
+is a true zero, a month absent from the table has no data.
+
+- `firecal burned append` (where a login exists) downloads the months after the table, grids them and appends them,
+  stopping at the first month without all its tiles; then commit the three files. No credential is read or stored.
+  The deploy and the monthly refresh never need it.
+- `firecal burned reference` rebuilds the directory from `data/interim/burned` and the raw files.
+- `POST /burned` takes `area` or `preset` and returns `meta`, `n_cells`, `land_km2`, `period`, monthly `km2`,
+  `unmapped` (share of the land pixels) and `flags` (`partial` above 10 %, `no_value` above 50 %, `no_data`), and
+  `median` per calendar month (2001–2025). The static export writes the same as `burned/{id}.json` and adds a
+  `burned` block to `manifest.json` (contract version 1, additive).
+- The water mask of the source differs a little between years; land pixels are counted from one month
+  (`provenance.json`), and a share is capped at 1.
 
 ## Static publishing
 
