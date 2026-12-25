@@ -3,11 +3,13 @@ import { parseMonthKey } from "../../charts/dashboard-scales";
 import { format, periodMonths } from "../../i18n";
 import { hasEarlyViirsEq } from "../../state/monthStatus";
 import { usePrefs, useT } from "../../state/prefs";
+import { useRain } from "../../state/RainContext";
 import { useSelection } from "../../state/SelectionContext";
 import { useNumberFormat } from "./Axes";
 import { AnomalyChart } from "./AnomalyChart";
 import { LinkContext, type Hover, type MonthLink } from "./link";
 import { MonthlyChart } from "./MonthlyChart";
+import { RainChart } from "./RainChart";
 import { SeasonChart } from "./SeasonChart";
 import { YearlyChart } from "./YearlyChart";
 import "./dashboard.css";
@@ -22,6 +24,7 @@ export function Dashboard() {
   const fmt = useNumberFormat();
   const { state, dispatch, data } = useSelection();
   const [hover, setHover] = useState<Hover | null>(null);
+  const rain = useRain();
 
   const link = useMemo<MonthLink>(
     () => ({
@@ -62,7 +65,8 @@ export function Dashboard() {
           )}
         </div>
         <div className="dash-grid">
-          <MonthlyChart cal={cal} source={line} earlyViirs={earlyViirs} />
+          <MonthlyChart cal={cal} source={line} earlyViirs={earlyViirs} wide={rain.status !== "unavailable"} />
+          <RainChart cal={cal} rain={rain} />
           <YearlyChart cal={cal} source={line} earlyViirs={earlyViirs} />
           <SeasonChart cal={cal} stats={stats} source={line} pending={statsPending} />
           <AnomalyChart cal={cal} stats={stats} source={line} pending={statsPending} />

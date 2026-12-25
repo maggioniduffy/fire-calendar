@@ -11,6 +11,7 @@ interface Props {
   source: SourceLine;
   /** The period has VIIRS-eq months extrapolated with the Terra-only factor. */
   earlyViirs: boolean;
+  wide?: boolean;
 }
 
 type Pt = { x: number; y: number };
@@ -30,7 +31,7 @@ function runs(points: (Pt | null)[], dashed: boolean[]): { d: string; dashed: bo
   return out.map((r) => ({ d: linePaths(r.pts)[0], dashed: r.dashed }));
 }
 
-export function MonthlyChart({ cal, source, earlyViirs }: Props) {
+export function MonthlyChart({ cal, source, earlyViirs, wide }: Props) {
   const t = useT();
   const { lang } = usePrefs();
   const fmt = useNumberFormat();
@@ -74,6 +75,7 @@ export function MonthlyChart({ cal, source, earlyViirs }: Props) {
   return (
     <ChartFrame
       id="monthly"
+      wide={wide}
       title={d.title}
       source={source}
       csv={csv}

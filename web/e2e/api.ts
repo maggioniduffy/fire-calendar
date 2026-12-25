@@ -1,6 +1,7 @@
 import { expect, test as base, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { syntheticRain } from "./rain";
 
 /**
  * Serves the SYNTHETIC API fixtures (backend/scripts/web_fixtures.py) so e2e needs no backend.
@@ -100,6 +101,8 @@ export async function installApi(page: Page): Promise<ApiMock> {
       const body = (req.postDataJSON() ?? {}) as RecordedRequest["body"];
       const key = requestKey(path, body);
       mock.requests.push({ method: req.method(), path, body, key });
+      // Rainfall (SA8.5) has no backend fixture: every area gets the same synthetic series (rain.spec.ts overrides it).
+      if (path === "/rain") return route.fulfill({ json: syntheticRain() });
       // Per-month fixtures hold every month in one file: the lookup key has `*` where the month goes.
       const field = MONTH_FIELD[path as keyof typeof MONTH_FIELD];
       const picked = field ? body[field] : undefined;

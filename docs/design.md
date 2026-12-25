@@ -59,7 +59,8 @@ row of the center card. No section navigation.
     inside a unit and never leaving the "·" at the end of a line; a
     short source and period line that is always visible; a "Fuente y método" ("Source and method") disclosure (44 px
     summary) with the full source text, source level, data period and calibration version; then the estimated (see "Estimated values"),
-    drift, early VIIRS-eq, reported and unverified-band notes, always outside the disclosure; downloads.
+    drift, early VIIRS-eq, reported and unverified-band notes, always outside the disclosure; downloads. When rainfall
+    is published, its rows follow the hot-spot figures (see "Rainfall").
   - **Calendar** (`1.6 1 420px`): one sentence with the main finding on top; the year × month heatmap; and the
     chart of the series against the climatology: bars in `--text`, p25–p75 band in `--secondary` at 0.55 opacity
     and months above p90 in `--accent` with a `--casing` outline.
@@ -103,8 +104,28 @@ Dashboard shows the selected area as a grid of chart cards on `--raised`, built 
   end of the Dashboard, and is written into every PNG.
 - Charts are linked: hovering a month highlights it in every chart; clicking sets `selection.month`, which the
   calendar uses too. Seasonality has no year of its own, so a click picks that month of the latest year.
-- Not shown, because no payload provides them yet: day/night split, FRP distribution, ENSO phase and drought. They
-  stay hidden (see "Only what works").
+- Not shown, because no payload provides them yet: day/night split and FRP distribution. They stay hidden (see "Only
+  what works").
+
+### Rainfall
+
+Association only: nothing says or suggests that rain, or its lack, caused fires. The index is a "déficit de lluvia"
+("rainfall deficit"), never "drought" in general.
+
+- **Inspector**, after the hot-spot figures (also in the Reported view): "Lluvia del mes" (mm) and "Lluvia en 3 meses
+  (SPI-3)" (signed, two decimals; the clipped ends read "≤ −3" and "≥ +3") as two rows, the class in words under
+  them, then a muted note when one applies: unstable (arid calendar month), too rare to size (from ±2.5), no SPI-3 for
+  that calendar month, or no rainfall data (saying where the rainfall ends for a newer month). Classes: at or below
+  −1.5 much less rain than usual, up to −1 less, between −1 and 1 near usual, from 1 more, from 1.5 much more. Source,
+  rainfall period, reference, license, DOI and the payload's note go in "Fuente y método".
+- **Dashboard:** one card directly under the monthly hot-spot series; both take the full grid row, so their months
+  line up. It covers the months of the fire calendar only. One drawing, two panels, each with its own axis: monthly mm
+  as bars (the water colour) and SPI-3 as a `--text` line over the −1 to 1 band (`--secondary`, the "normal" mark).
+  Unstable months carry a hollow point; a month without data is a gap. Never drawn over the hot spots; hover, click
+  and the chosen month are linked like the other charts; `CSV` and `PNG` as they have.
+- No alert or ramp colour: SPI is read by position and words, never by colour alone.
+- **States:** loading and error are said in the row and the card. When rainfall is not published (old export, or API
+  404 / 503) neither is shown. One request per area.
 
 ### Calendar
 

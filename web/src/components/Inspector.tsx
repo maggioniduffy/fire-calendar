@@ -11,8 +11,10 @@ import {
 } from "../state/inspectorModel";
 import { earlyViirsEq, estimateCase, statusView } from "../state/monthStatus";
 import { usePrefs, useT } from "../state/prefs";
+import { useRain } from "../state/RainContext";
 import { useSelection } from "../state/SelectionContext";
 import { Downloads } from "./Downloads";
+import { RainFigures, RainSource } from "./RainFigures";
 
 /** A " · "-joined value that may wrap between its parts: the separator travels with the part after it. */
 function Units({ text }: { text: string }) {
@@ -29,6 +31,7 @@ function AreaFigures() {
   const t = useT();
   const { lang } = usePrefs();
   const { state, data } = useSelection();
+  const rain = useRain();
   const heading = (month: string) => format(t.inspector.heading, { area: areaName(state.area, t), month });
 
   if (data.status !== "ready" || data.statsPending) {
@@ -147,6 +150,7 @@ function AreaFigures() {
           </dl>
         )}
       </div>
+      <RainFigures rain={rain} month={model.ref} />
       <p className="muted num source-short" data-testid="fig-source-short">
         <Units text={format(t.shortSource, source)} />
       </p>
@@ -184,6 +188,7 @@ function AreaFigures() {
             </dd>
           </div>
         </dl>
+        {rain.status === "ready" && <RainSource rain={rain.rain} />}
       </details>
       {status.drift && (
         <p className="muted" data-testid="drift-note">

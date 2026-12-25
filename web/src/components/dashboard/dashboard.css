@@ -6,6 +6,7 @@
   --dash-viirs: #3A6E8F;
   --dash-neg: #3A6E8F; /* diverging blue: below the median */
   --dash-pos: #C2631B; /* diverging orange: above the median */
+  --dash-rain: #3A6E8F; /* the --water of docs/design.md */
 }
 
 :root[data-theme="dark"] {
@@ -13,6 +14,7 @@
   --dash-viirs: #7FA9C6;
   --dash-neg: #7FA9C6;
   --dash-pos: #E8963F;
+  --dash-rain: #7FA9C6;
 }
 
 .dashboard {
@@ -58,6 +60,11 @@
   padding: var(--space-3);
   border-radius: var(--radius-2);
   background: var(--raised);
+}
+
+/* The hot-spot series and the rainfall under it share the time axis: each takes the whole row. */
+.dash-chart.is-wide {
+  grid-column: 1 / -1;
 }
 
 /* Title and export buttons share one row; the title wraps inside it. */
@@ -396,4 +403,10 @@
   fill: var(--surface);
   stroke: var(--text);
   stroke-width: 2;
+}
+
+/* Rainfall (SA8.5): one neutral water colour, never an alert ramp; SPI is read by position, not colour. */
+.d-rain,
+.sw-rain {
+  fill: var(--dash-rain);
 }
