@@ -96,3 +96,26 @@ Córdoba and in Argentina, with ONI from 1.80 (July) to 2.73 (October). So the r
   "estimated" or "provisional" flag, comparison with the median, a small year × month heatmap, source and period,
   project and author. Tokens and fonts of `docs/design.md`; ES and EN. Download always; `navigator.share` only where it
   exists. It must not read as an alert.
+
+## SA8.5 design (fixed 2026-12-25)
+
+**Source.** CHIRPS v3.0 monthly, `latam` GeoTIFF, 0.05°, final product (Climate Hazards Center, UC Santa Barbara; CC BY
+4.0, <https://www.chc.ucsb.edu/data/chirps3>, read 2026-12-25; citation DOI 10.15780/G2JQ0P). 1991-01 to 2026-11
+downloaded (431 files, 1.7 GB). It covers down to 60° S. The final product appears around the third week of the
+next month, so the newest fire month may have no rainfall yet: shown as "no data", never filled with the
+preliminary product.
+
+- **Index.** SPI at 3 and 6 months: rainfall only. Not SPEI, because there is no evapotranspiration, and the text says
+  "rainfall deficit", not "drought" in general.
+- **Method.** Area rainfall = cos(latitude)-weighted mean over the area's 0.1° cells (each the mean of its valid 0.05°
+  pixels), then accumulated over 3 or 6 months, then a gamma distribution per calendar month by maximum likelihood on
+  the 1991–2020 reference, with the zero-rain probability mixed in, mapped to a standard normal and clipped to ±3.
+  A window with any missing month has no value. A calendar month with fewer than 20 non-zero reference values has no
+  SPI, and the reason is given. The reference excludes nothing: 2021 onwards is outside it.
+- **Arid areas.** SPI is unstable where a 3-month total is often near zero (Patagonia, Cuyo in winter): the value
+  carries a flag when more than 10 % of the reference totals are zero or their median is under 10 mm.
+- **Output.** Per province and department: monthly rainfall, SPI-3, SPI-6, flags. Added to the static export as
+  `rain/{id}.json` and to the manifest; the API gets the same payload.
+- **UI (second step).** One row in the inspector with SPI-3 and its class, source and period, and a rainfall row in
+  the Dashboard. Association only: no sentence links a deficit to fire as a cause.
+- **SA5.3 (lags ONI → SPI → hot spots)** stays deferred until this is reviewed.
