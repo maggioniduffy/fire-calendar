@@ -1,7 +1,9 @@
 """`firecal publish check` (SA8.2): compare a fresh static export with the published one before deploying.
 
 Reads `manifest.json`, `areas.json` and the province calendars of both sides, plus the detections index of the
-newest month of the new export. It fails closed: anything missing, unreadable or not JSON is a failure.
+newest month of the new export. When the manifest announces rainfall it also reads every area's rain file of
+the new export and the province ones of the published site. It fails closed: anything missing, unreadable or
+not JSON is a failure.
 """
 
 import json
@@ -23,6 +25,8 @@ NATIONAL_REL_TOL = 0.01
 PROVINCE_REL_TOL = 0.05
 PROVINCE_ABS_TOL = 20.0  # hot spots; a province fails only above both tolerances
 NEW_MONTH_MAX_RATIO = 3.0
+# Rainfall history (SA8.5): the relative tolerances above; a province fails only above 5 % and 5 mm.
+RAIN_PROVINCE_ABS_TOL_MM = 5.0
 MAX_FILES = 20_000
 MAX_FILE_BYTES = 25_000_000
 
@@ -31,7 +35,7 @@ TIMEOUT_S = 30.0
 ATTEMPTS = 3
 BACKOFF_S = 2.0
 
-NEVER_WAIVED = ("Export", "Size")
+NEVER_WAIVED = ("Export", "Rain files", "Size")
 _ID = re.compile(r"[a-z0-9-]+")
 _MONTH = re.compile(r"(\d{4})-(0[1-9]|1[0-2])")
 
@@ -132,6 +136,7 @@ class Side:
     areas: set[str]
     provinces: list[str]
     values: dict[str, dict[str, Values]]  # scale -> province id -> month -> value
+    rain: tuple[int, int] | None  # months of the rainfall the manifest announces; None: none
 
 
 def _values(rel: str, payload, scale: str) -> Values:
@@ -151,6 +156,65 @@ def _values(rel: str, payload, scale: str) -> Values:
     return out
 
 
+def _rain_period(manifest: dict) -> tuple[int, int] | None:
+    block = manifest.get("rain")
+    if block is None:
+        return None
+    try:
+        if not block["available"]:
+            return None
+        start, end = month_index(block["period"]["start"]), month_index(block["period"]["end"])
+    except (KeyError, TypeError) as exc:
+        raise ReadError(f"manifest.json: malformed rain ({exc})") from exc
+    if start > end:
+        raise ReadError("manifest.json: malformed rain period")
+    return start, end
+
+
+def _series(rel: str, name: str, values: object, length: int) -> list:
+    """A list of `length` finite numbers or nulls."""
+    if not isinstance(values, list) or len(values) != length:
+        raise ReadError(f"{rel}: {name} does not have {length} months")
+    for v in values:
+        if v is not None and (isinstance(v, bool) or not isinstance(v, int | float) or not math.isfinite(v)):
+            raise ReadError(f"{rel}: {name} has a value that is not a finite number")
+    return values
+
+
+def _rain_file(read: Reader, area: str, period: tuple[int, int]) -> Values:
+    """Monthly mm of `rain/{area}.json`, which must cover the announced period."""
+    rel = f"rain/{area}.json"
+    payload = read(rel)
+    start, end = period
+    length = end - start + 1
+    try:
+        own = (month_index(payload["period"]["start"]), month_index(payload["period"]["end"]))
+        if own != period:
+            raise ReadError(f"{rel}: period differs from the manifest")
+        mm = _series(rel, "mm", payload["mm"], length)
+        for key in ("spi3", "spi6"):
+            _series(rel, key, payload[key]["values"], length)
+    except (KeyError, TypeError) as exc:
+        raise ReadError(f"{rel}: malformed rain ({type(exc).__name__}: {exc})") from exc
+    if any(v is not None and v < 0 for v in mm):
+        raise ReadError(f"{rel}: negative rainfall")
+    return {start + i: v for i, v in enumerate(mm)}
+
+
+def load_rain(read: Reader, areas: list[str], period: tuple[int, int]) -> tuple[dict[str, Values], list[str]]:
+    """Monthly mm per area, and the problems of the files that could not be used."""
+
+    def one(area: str) -> tuple[str, Values | None, str]:
+        try:
+            return area, _rain_file(read, area, period), ""
+        except ReadError as exc:
+            return area, None, str(exc)
+
+    with ThreadPoolExecutor(CONCURRENCY) as pool:
+        got = list(pool.map(one, areas))
+    return {a: v for a, v, _ in got if v is not None}, [e for _, _, e in got if e]
+
+
 def load_side(read: Reader) -> Side:
     manifest = read("manifest.json")
     try:
@@ -159,6 +223,7 @@ def load_side(read: Reader) -> Side:
         calibration = manifest["calibration_version"]
     except (KeyError, TypeError) as exc:
         raise ReadError(f"manifest.json: malformed ({exc})") from exc
+    rain = _rain_period(manifest)
     if not isinstance(calibration, str) or not calibration:
         raise ReadError("manifest.json: no calibration_version")
     listing = read("areas.json")
@@ -183,7 +248,7 @@ def load_side(read: Reader) -> Side:
     values: dict[str, dict[str, Values]] = {s: {} for s in SCALES}
     for (scale, pid), v in zip(keys, [first, *rest], strict=True):
         values[scale][pid] = v
-    return Side(start, end, calibration, set(areas), provinces, values)
+    return Side(start, end, calibration, set(areas), provinces, values, rain)
 
 
 # --- rules -------------------------------------------------------------------------------------------------
@@ -297,6 +362,69 @@ def rule_new_months(new: Side, pub: Side) -> Result:
     return _result("New months", problems, summary)
 
 
+def rule_rain_files(read_new: Reader, new: Side) -> Result:
+    """Integrity of the new export: every area has a readable rain file when the manifest announces rain."""
+    if new.rain is None:
+        return Result("Rain files", "PASS", "no rainfall announced")
+    _, problems = load_rain(read_new, sorted(new.areas), new.rain)
+    summary = f"{len(new.areas) - len(problems)} of {len(new.areas)} areas with a readable rain file"
+    return _result("Rain files", problems, summary)
+
+
+def rule_rain(read_new: Reader, read_pub: Reader, new: Side, pub: Side) -> Result:
+    """Rainfall that is live must stay, not go back and keep its history."""
+    if pub.rain is None:
+        what = "rainfall is added" if new.rain else "no rainfall on either side"
+        return Result("Rain", "PASS", what)
+    span = lambda p: f"{month_label(p[0])}..{month_label(p[1])}"  # noqa: E731
+    if new.rain is None:
+        return Result(
+            "Rain", "FAIL", f"rainfall {span(pub.rain)} is published and absent from the new export"
+        )
+    problems = []
+    if new.rain[1] < pub.rain[1]:
+        problems.append("the rainfall ends earlier than the published one")
+    if new.rain[0] != pub.rain[0]:
+        problems.append("the first rainfall month changed")
+    old, unreadable = load_rain(read_pub, pub.provinces, pub.rain)
+    now, _ = load_rain(read_new, pub.provinces, new.rain)  # unreadable new files: rule "Rain files"
+    problems += [f"published {e}" for e in unreadable]
+    last = pub.rain[1] - HISTORY_LAG_MONTHS
+    totals: dict[int, list[float]] = {}
+    n_values, max_national = 0, 0.0
+    for p in sorted(old.keys() & now.keys()):
+        for m, was in sorted(old[p].items()):
+            if was is None:
+                continue
+            value = now[p].get(m)
+            if value is None:
+                problems.append(f"{month_label(m)} {p}: {was:g} mm published, no data now")
+                continue
+            if m > last:
+                continue
+            diff = abs(value - was)
+            if diff > PROVINCE_REL_TOL * was and diff > RAIN_PROVINCE_ABS_TOL_MM:
+                problems.append(f"{month_label(m)} {p}: {was:g} -> {value:g} mm")
+            total = totals.setdefault(m, [0.0, 0.0])
+            total[0] += was
+            total[1] += value
+            n_values += 1
+    for m, (was, value) in sorted(totals.items()):
+        diff = abs(value - was)
+        rel = diff / was if was else (float("inf") if diff else 0.0)
+        max_national = max(max_national, rel)
+        if diff > NATIONAL_REL_TOL * was:
+            problems.append(f"{month_label(m)} all provinces: {was:g} -> {value:g} mm")
+    if not n_values:
+        problems.append("no rainfall history to compare")
+    return _result(
+        "Rain",
+        problems,
+        f"new {span(new.rain)}, published {span(pub.rain)}; {n_values} province values up to "
+        f"{month_label(last)}; largest total difference {max_national:.3%}",
+    )
+
+
 def rule_detections(read_new: Reader, new: Side) -> Result:
     month = month_label(new.end)
     try:
@@ -349,34 +477,41 @@ def run_check(
             Result(rule, "PASS", f"{what}: {len(side.provinces)} provinces, {len(side.areas)} areas read")
         )
 
+    own = client is None and published.startswith(("http://", "https://"))
     if published.startswith(("http://", "https://")):
-        own = client is None
         client = client or httpx.Client(timeout=TIMEOUT_S, follow_redirects=True)
-        try:
-            load("Reference", _url_reader(published, client, backoff), f"published {published}")
-        finally:
-            if own:
-                client.close()
+        read_pub = _url_reader(published, client, backoff)
     else:
-        load("Reference", _dir_reader(Path(published)), f"published {published}")
-    load("Export", read_new, f"new {new_dir}")
+        read_pub = _dir_reader(Path(published))
+    try:
+        load("Reference", read_pub, f"published {published}")
+        load("Export", read_new, f"new {new_dir}")
 
-    new, pub = loaded.get("Export"), loaded.get("Reference")
-    compare = (
-        ("Period", rule_period),
-        ("Calibration", rule_calibration),
-        ("Areas", rule_areas),
-        ("History", rule_history),
-        ("New months", rule_new_months),
-    )
-    for name, rule in compare:
+        new, pub = loaded.get("Export"), loaded.get("Reference")
+        compare = (
+            ("Period", rule_period),
+            ("Calibration", rule_calibration),
+            ("Areas", rule_areas),
+            ("History", rule_history),
+            ("New months", rule_new_months),
+        )
+        for name, rule in compare:
+            if new is None or pub is None:
+                results.append(Result(name, "SKIP", "not checked: a side is unreadable"))
+            else:
+                results.append(rule(new, pub))
         if new is None or pub is None:
-            results.append(Result(name, "SKIP", "not checked: a side is unreadable"))
+            results.append(Result("Rain", "SKIP", "not checked: a side is unreadable"))
         else:
-            results.append(rule(new, pub))
+            results.append(rule_rain(read_new, read_pub, new, pub))
+    finally:
+        if own:
+            client.close()
     if new is None:
+        results.append(Result("Rain files", "SKIP", "not checked: the new export is unreadable"))
         results.append(Result("Detections", "SKIP", "not checked: the new export is unreadable"))
     else:
+        results.append(rule_rain_files(read_new, new))
         results.append(rule_detections(read_new, new))
     results.append(rule_size(Path(site if site is not None else new_dir)))
 

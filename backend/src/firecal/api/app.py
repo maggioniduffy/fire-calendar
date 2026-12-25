@@ -22,6 +22,7 @@ def create_app(
     detections_dir: Path | None = None,
     enso_path: Path | None = None,
     rain_dir: Path | None = None,
+    bands_dir: Path | None = None,
 ) -> FastAPI:
     api = FastAPI(title="firecal", description="Read-only fire calendar API")
     cache: dict[str, object] = {}
@@ -110,7 +111,7 @@ def create_app(
 
     @api.post("/calendar")
     def calendar(req: cal_service.CalendarRequest) -> dict:
-        return run(cal_service.calendar_payload, get_store(), req, get_enso())
+        return run(cal_service.calendar_payload, get_store(), req, get_enso(), bands_dir)
 
     @api.post("/stats")
     def stats(req: cal_service.StatsRequest) -> dict:

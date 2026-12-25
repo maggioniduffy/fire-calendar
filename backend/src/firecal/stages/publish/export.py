@@ -142,6 +142,7 @@ class _State:
     enso: pd.DataFrame | None
     out: Path
     rain: RainTable | None = None
+    bands_dir: Path | None = None
 
 
 _STATE: _State | None = None
@@ -173,7 +174,7 @@ def process_area(a: AreaDef) -> dict:
         rows, matrix = area_matrix(st.store, r)
         write_atomic(
             st.out / "calendar" / a.id / f"{scale}.json",
-            dumps(calendar_payload_from(st.store, r, rows, matrix, st.enso)),
+            dumps(calendar_payload_from(st.store, r, rows, matrix, st.enso, st.bands_dir)),
         )
         write_atomic(st.out / "stats" / a.id / f"{scale}.json", dumps(stats_static(st.store, r, matrix)))
         text, _ = calendar_csv(st.store, r, matrix)
@@ -362,6 +363,7 @@ def export_static(
     detections_dir: Path | None = None,
     detections_tile_deg: float = 5,
     rain: RainTable | None = None,
+    bands_dir: Path | None = None,
 ) -> Summary:
     """Write the static tree under `out`. `only` restricts the areas (manifest and areas.json list those)."""
     global _STATE
@@ -372,7 +374,7 @@ def export_static(
         raise ValueError(f"unknown area ids: {sorted(missing)}")
     store.national()
     store.coverage()  # read once, before forking the workers
-    _STATE = _State(store, enso, out, rain)
+    _STATE = _State(store, enso, out, rain, bands_dir)
     if workers > 1:
         with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("fork")) as pool:
             rows = list(pool.map(process_area, todo, chunksize=4))

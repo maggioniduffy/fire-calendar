@@ -75,11 +75,30 @@ calendar month, January first; the arid flag is computed from the totals of that
 The static export writes the same payload as `rain/{id}.json` and adds a `rain` block to `manifest.json` (contract
 version 1, additive). Without a table the export has neither.
 
-CI (not wired yet in `deploy-demo`): cache `data/interim/rain` only, and `make data` downloads just the new months.
-Before `make data`, restore with `actions/cache/restore` (`path: data/interim/rain`,
-`key: rain-chirps3-v1-${{ github.run_id }}`, `restore-keys: rain-chirps3-v1-`); after it, save with
-`actions/cache/save` under the same path and key. With no cache the first run downloads every month since 1991
-(about 1.7 GB).
+Refresh: a failed `rain download` (or one longer than `RAIN_TIMEOUT`, 30 min) prints a warning and `make data`
+goes on with the table that exists; `rain build` still fails on corrupt data; with no table at all the export has
+no rain.
+
+CI (`deploy-demo`): caches `data/interim/rain` only, so `make data` downloads just the new months. It restores with
+`actions/cache/restore` (`path: data/interim/rain`, `key: rain-chirps3-v1-${{ github.run_id }}`,
+`restore-keys: rain-chirps3-v1-`) before `make data` and saves with `actions/cache/save` under the same path and key
+after it. With no cache the first run downloads every month since 1991 (about 1.7 GB).
+
+`firecal publish check` reads the rain too. Rule `Rain`: rainfall that is live must still be there, must not end
+earlier or start in another month, and at least 12 months before the published end a province may not differ by more
+than 5 % and 5 mm, nor the total of the provinces by more than 1 %; no published value may vanish. Rule `Rain files`
+(never waived): when the manifest announces rain, every area has a file with finite, non-negative values.
+
+## Area bands (SA8.3b)
+
+`firecal harmonize area-bands-freeze` writes, once per calibration version,
+`backend/calibrations/area-bands-{version}.json` (plus `.sha256`): department bounds, per-area coverage on
+2012-2025 and a fingerprint of each area's 0.1° cells. It is never refitted at run time. `POST /calendar` and the
+static export treat a request as a known province or department when its cells are exactly those of one (no id is
+sent); anything else keeps the block-proportional band, unverified. Additive keys for known areas:
+`band.area_validation` and `route` on each band row. `band.verified` is about the monthly band; each row has its own
+`verified`. A department's own monthly coverage decides both its monthly and its yearly label. A calibration without
+its file leaves every area unverified: run the command after a new calibration.
 
 ## Static publishing
 

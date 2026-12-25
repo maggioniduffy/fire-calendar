@@ -6,6 +6,7 @@ No FastAPI here: errors are plain `ValueError`s (the API maps them to 422).
 import math
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
 import numpy as np
@@ -18,6 +19,7 @@ from firecal.stages.calendar.area import (
     AreaSpec,
     CircleArea,
     PolygonArea,
+    area_km2,
     bbox,
     contains,
     describe,
@@ -27,6 +29,12 @@ from firecal.stages.calendar.enso_split import enso_block
 from firecal.stages.calendar.matrix import BAND_METHOD, annual, area_band, calendar_matrix
 from firecal.stages.calendar.stats import key_figures
 from firecal.stages.calendar.store import BLOCK_DEG, YM, SeriesStore
+from firecal.stages.calendar.validated import (
+    SMALL_NOTE_EN,
+    SMALL_NOTE_ES,
+    known_area_band,
+    load_area_bands,
+)
 from firecal.stages.harmonize.regions import block_ids
 
 CELL_DEG = 0.1
@@ -237,15 +245,58 @@ def area_matrix(store: SeriesStore, r: Resolved) -> tuple[pd.DataFrame, pd.DataF
     return rows, calendar_matrix(rows, store.coverage(), r.start, r.end)
 
 
-def calendar_payload(store: SeriesStore, req: CalendarRequest, enso: pd.DataFrame | None = None) -> dict:
-    """`enso`: the ONI table (`firecal.io.enso.read_enso`), or None when it is not built (`enso: null`)."""
+def calendar_payload(
+    store: SeriesStore,
+    req: CalendarRequest,
+    enso: pd.DataFrame | None = None,
+    bands_dir: Path | None = None,
+) -> dict:
+    """`enso`: the ONI table (`firecal.io.enso.read_enso`), or None when it is not built (`enso: null`).
+
+    `bands_dir`: where the frozen area bands are (default `backend/calibrations`).
+    """
     r = resolve(store, req)
     rows, matrix = area_matrix(store, r)
-    return calendar_payload_from(store, r, rows, matrix, enso)
+    return calendar_payload_from(store, r, rows, matrix, enso, bands_dir)
+
+
+def _band_block(
+    store: SeriesStore,
+    r: Resolved,
+    rows: pd.DataFrame,
+    matrix: pd.DataFrame,
+    band_a: dict,
+    bands_dir: Path | None,
+) -> dict:
+    """Method A, unverified; for a known province or department, the validated bands (SA8.3b)."""
+    out = {
+        "month": band_a["month"],
+        "year": band_a["year"],
+        "target": r.scale,
+        "band_method": BAND_METHOD,
+        "verified": False,
+        "note_es": BAND_NOTE_ES,
+        "note_en": BAND_NOTE_EN,
+    }
+    bands = load_area_bands(store.manifest.calibration_version, bands_dir)
+    if bands is None:
+        return out
+    known = bands.lookup(r.cell_lat, r.cell_lon)
+    if known is not None:
+        return {**out, **known_area_band(bands, known, rows, matrix, band_a, r.scale)}
+    if area_km2(r.area) < bands.median_department_km2:
+        out["note_es"] = f"{BAND_NOTE_ES} {SMALL_NOTE_ES}"
+        out["note_en"] = f"{BAND_NOTE_EN} {SMALL_NOTE_EN}"
+    return out
 
 
 def calendar_payload_from(
-    store: SeriesStore, r: Resolved, rows: pd.DataFrame, matrix: pd.DataFrame, enso: pd.DataFrame | None
+    store: SeriesStore,
+    r: Resolved,
+    rows: pd.DataFrame,
+    matrix: pd.DataFrame,
+    enso: pd.DataFrame | None,
+    bands_dir: Path | None = None,
 ) -> dict:
     """The /calendar payload of an already resolved area (same result as `calendar_payload`)."""
     blocks = r.blocks
@@ -263,15 +314,7 @@ def calendar_payload_from(
             "scale": r.scale,
             "months": matrix,
             "years": annual(matrix),
-            "band": {
-                "month": band["month"],
-                "year": band["year"],
-                "target": r.scale,
-                "band_method": BAND_METHOD,
-                "verified": False,
-                "note_es": BAND_NOTE_ES,
-                "note_en": BAND_NOTE_EN,
-            },
+            "band": _band_block(store, r, rows, matrix, band, bands_dir),
             "enso": None if enso is None else enso_block(enso, matrix, r.scale, r.start, r.end),
         }
     )
