@@ -23,6 +23,7 @@ Docs: [architecture](docs/architecture.md), [design](docs/design.md), [validatio
 | 5b | Atmospheric rivers and fire | [plan/05b-atmospheric-rivers.md](plan/05b-atmospheric-rivers.md) | 4 | deferred |
 | 6 | Experimental prediction | [plan/06-ml-outlook.md](plan/06-ml-outlook.md) | 2, 5 | deferred |
 | 7 | Publication | [plan/07-submission.md](plan/07-submission.md) | 4 | active |
+| 8 | Open audit findings, then additions | [plan/08-backlog.md](plan/08-backlog.md) | 7 | active |
 
 ## Order
 
@@ -33,7 +34,7 @@ LightGBM (the scale factor stays), NRT.
 
 ## Backlog
 
-From the project audit of 2026-12-24. Its findings 1, 2, 4, 5 and 6 were fixed in PR 17; nothing below is started.
+From the project audit of 2026-12-24. Its findings 1, 2, 4, 5 and 6 were fixed in PR 17. Worked on in [phase 8](plan/08-backlog.md).
 
 Left from the audit:
 
