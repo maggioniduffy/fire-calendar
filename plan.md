@@ -23,7 +23,7 @@ Docs: [architecture](docs/architecture.md), [design](docs/design.md), [validatio
 | 5b | Atmospheric rivers and fire | [plan/05b-atmospheric-rivers.md](plan/05b-atmospheric-rivers.md) | 4 | deferred |
 | 6 | Experimental prediction | [plan/06-ml-outlook.md](plan/06-ml-outlook.md) | 2, 5 | deferred |
 | 7 | Publication | [plan/07-submission.md](plan/07-submission.md) | 4 | active |
-| 8 | Open audit findings, then additions | [plan/08-backlog.md](plan/08-backlog.md) | 7 | active |
+| 8 | Open audit findings, then additions | [plan/08-backlog.md](plan/08-backlog.md) | 7 | done 2026-12-25 (first monthly run with the check pending) |
 
 ## Order
 
@@ -36,22 +36,12 @@ LightGBM (the scale factor stays), NRT.
 
 From the project audit of 2026-12-24. Its findings 1, 2, 4, 5 and 6 were fixed in PR 17. Worked on in [phase 8](plan/08-backlog.md).
 
-Left from the audit:
+All of it was done on 2026-12-25 (SA8.1 to SA8.8 and SA8.3b). Still open:
 
-- **Scheduled data refresh** (finding 3): `deploy-demo` is manual, so the published data only advances when it is run.
-- **Dependency advisories** (finding 7): 9 in the web packages (3 in production) and 1 in LightGBM, as counted on
-  2026-12-24. The phone layout part of this finding was fixed in SA4.16 and SA4.17.
-
-Possible additions, in suggested order:
-
-1. Automatic monthly update with a quality check before publishing (also closes finding 3).
-2. Validate the uncertainty bands per province and department; today they are shown as "unverified". The main
-   scientific gap.
-3. Report on the 2026 fire season under a strong El Niño (association, never cause); it also validates the series.
-4. Drought and rainfall per area (deferred in phase 5); a requirement for phase 6.
-5. Compare areas and see trends, with a ranking of provinces.
-6. Burned area (MCD64A1) next to the hot spots; the download code exists (`firecal.io.burned_area`).
-7. Hot-spot CSV download and a shareable card in the published version.
+- LightGBM CVE-2026-92786 has no fixed version (no exposure here: the code loads no model files).
+- The monthly refresh with the publish check has to complete its first run on GitHub.
+- Burned area is a committed table: each new month needs `firecal burned append` with an Earthdata login.
+- The frozen NOAA-20 to MODIS factor over-predicts August and September (`reports/08/SA8.4.md`).
 
 ## Progress
 
@@ -175,3 +165,6 @@ Possible additions, in suggested order:
   Deferred by the user: scheduled data refresh and deploy, dependency advisories. UI audit: `plan/04-web-app.md`.
 - 2026-12-24: UI audit SA4.16–SA4.18 done (same branch): 16 findings corrected, `docs/design.md` updated. Checks: vitest
   141, e2e 125/125 with axe. Not deployed.
+- 2026-12-25: phase 8. Validated bands per province and department, CHIRPS rainfall and SPI-3, burned area, comparison
+  and ranking of areas, hot-spot CSV and card in the published version, 2026 season and trend reports, monthly refresh
+  with a check before publishing.
