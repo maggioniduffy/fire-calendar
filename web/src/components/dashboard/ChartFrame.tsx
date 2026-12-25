@@ -6,12 +6,17 @@ import { useT } from "../../state/prefs";
 
 export const CHART_HEIGHT = 240;
 
+/** Source, period and series of a chart: the short localized line on screen, the full text in the PNG. */
+export interface SourceLine {
+  short: string;
+  full: string;
+}
+
 interface Props {
   /** Stable id: test ids and file names. */
   id: string;
   title: string;
-  /** "Source: … · Period: … · Series: …" */
-  source: string;
+  source: SourceLine;
   /** Rows exactly as plotted; header names are data names, not translated. */
   csv: { header: string[]; rows: unknown[][] };
   legend?: ReactNode;
@@ -43,7 +48,7 @@ export function ChartFrame({ id, title, source, csv, legend, note, readout, pend
     const svg = area.current?.querySelector("svg");
     if (!svg) return;
     setFailed(false);
-    downloadPng(svg, title, source, `firecal-${id}.png`).catch(() => setFailed(true));
+    downloadPng(svg, title, source.full, `firecal-${id}.png`).catch(() => setFailed(true));
   };
 
   return (
@@ -74,7 +79,7 @@ export function ChartFrame({ id, title, source, csv, legend, note, readout, pend
         </div>
       </header>
       <p className="dash-source muted num" data-testid={`chart-${id}-source`}>
-        {source}
+        {source.short}
       </p>
       {legend}
       <div ref={area} className="dash-area">

@@ -2,6 +2,7 @@
 name = "firecal"
 version = "0.1.0"
 description = "Harmonized MODIS + VIIRS fire calendar"
+license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi",

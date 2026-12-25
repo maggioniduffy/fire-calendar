@@ -17,36 +17,49 @@ the goal. Shared rules with clima-ideas. UI copy quoted below is the Spanish tex
 
 ## Layout
 
-### Top bar
+### Header
 
-Minimum 56 px, `--surface` with texture. Left to right: 28 px logo mark (rounded square `--ctrl` with one
-`--on-ctrl` line and one `--accent` baseline); app name; `h1` with the chosen area ("Córdoba"); "NASA Space Apps
-2026 · Desafío CONAE" and the author "Faustino Maggioni Duffy". On the right: data note in 12 px mono
-`--text-muted` ("FIRMS hasta <date>", i.e. "FIRMS until <date>"), language selector and a 44 px theme button. No
-section navigation.
+No top bar. The header (flame emblem and "Calendario de fuego - NASA Space Apps Challenge") hides above the top
+edge and slides in when the pointer reaches it. Up to 800 px wide there is no hover: it is a static bar, first
+thing on the page. Theme, language, challenge and author are in the settings dialog, opened by the gear in the head
+row of the center card. No section navigation.
 
 ### Left panel
 
 240 px `aside`, one card:
 
 - **Layers:** 18 px checkboxes in 40 px rows: MODIS hot spots, VIIRS hot spots, selected area, localities.
-- **Series:** segmented control (Reported / MODIS-eq / VIIRS-eq) inside a `--raised` container with 10 px radius;
-  active button `--ctrl`.
+- **Series:** segmented control (Reported / MODIS-eq / VIIRS-eq), three buttons on one row (also at the 240 px
+  minimum), inside a `--raised` container with 10 px radius; active button `--ctrl`.
 - **ENSO phase:** 2×2 segmented control (All / El Niño / La Niña / Neutral) that filters the active months.
 - **Period:** two 44 px mono buttons (2000, 2026).
-- At the bottom, pinned, a sources line in 12 px `--text-muted`: "FIRMS MODIS C6.1 y VIIRS 375 m, NASA LANCE; ONI NOAA
-  CPC".
+- At the bottom, in 12 px: cells and period, and the short source line ("NASA FIRMS, MODIS y VIIRS · 2000-11 a
+  2026-11", built from the data period).
 
 ### Main column
 
+- **Head row** of the center card, one row that wraps: the Map / Dashboard tabs on the left; the month stepper
+  (previous, month "2026-11" in mono, next; drawn chevrons; disabled at both ends; the full month name is in its
+  accessible name); the settings gear at the far right. When the card is too narrow (phones) the stepper takes a
+  second line; tabs and gear stay on the first. The stepper is shared by both tabs, and stepping returns the map to
+  single-month mode. It always shows the chosen month; a range or season is named by the map card.
 - **Map:** card with flex 1 and a 400 px minimum height; monochrome base map with the slate relief
   (`--relief-0..3`) and `--water`; hot spots as `--accent` marks with a `--casing` outline. Top right, an overlay
-  card with the chosen month in 20 px mono and below it a 12 px `--text-muted` line ("N focos en el área", i.e.
-  "N hot spots in the area"). Bottom left, the legend, without a border.
+  card with the chosen month in 20 px mono (a range or season label in 16 px) and below it a 12 px `--text-muted`
+  line ("N focos en el área", i.e. "N hot spots in the area"). Bottom left, the legend, without a border. Below
+  560 px of map width (container query) neither lies over the map: the count is a row above it and the legend a
+  block below it; in single-month mode that row does not repeat the stepper's month (kept for screen readers), in
+  range and season mode it shows the label ("1 month" in the singular). The area is fitted clear of whatever lies on the canvas, the basemap attribution included, and
+  is fitted again on resize until the user pans or zooms. The attribution is always fully visible.
 - **Row of cards** below the map:
-  - **Inspector** (`1 1 300px`): `h2` "Area · month", date range in `--text-muted`, and 28 px rows with the label on
-    the left and the mono value on the right: hot spots of the month, median of the month, anomaly (percentile),
-    most active month, ENSO phase · ONI, source, data period. At the bottom, a primary `--ctrl` button.
+  - **Inspector** (`1 1 300px`), in this order: `h2` "Area · month" (no date range under it: the source line gives the period);
+    the provisional flag and note when they apply; the figure of the month in 28 px mono with its "estimated" flag
+    beside it (in the Reported view the two per-sensor counts share that place); anomaly ("+13 % · p80"), median of the
+    month and most active month (short month name) in 28 px rows, label left and mono value right, never breaking
+    inside a unit and never leaving the "·" at the end of a line; a
+    short source and period line that is always visible; a "Fuente y método" ("Source and method") disclosure (44 px
+    summary) with the full source text, source level, data period and calibration version; then the estimated (see "Estimated values"),
+    drift, early VIIRS-eq, reported and unverified-band notes, always outside the disclosure; downloads.
   - **Calendar** (`1.6 1 420px`): one sentence with the main finding on top; the year × month heatmap; and the
     chart of the series against the climatology: bars in `--text`, p25–p75 band in `--secondary` at 0.55 opacity
     and months above p90 in `--accent` with a `--casing` outline.
@@ -63,20 +76,43 @@ The center card has two tabs, **Map** and **Dashboard** (decided 2026-11-15; the
 Dashboard shows the selected area as a grid of chart cards on `--raised`, built only from the `/calendar` and
 `/stats` payloads:
 
-- A headline total for the period (`key_figures.total`), the cell count and, when it applies, the note that
-  VIIRS-eq / MODIS-eq months are estimated from the other sensor.
+- A headline total for the period (`key_figures.total`, no decimals), the cell count and, when it applies, the note that
+  VIIRS-eq / MODIS-eq months are estimated from another sensor or satellite.
 - Harmonized monthly series with its uncertainty band (always labelled "unverified" for arbitrary areas) and the
   per-sensor reported series; estimated months are dashed. Total per year (partial years drawn lighter).
   Seasonality: the p10–p90 range (wide, light) and the "normal" band p25–p75 (narrower, on top; `--secondary` at 0.55
   opacity) per calendar month, the median line above them and the latest year on top in `--accent` with a `--casing`
   outline. Monthly anomaly: value minus the median of that calendar month, diverging
   blue (below) / orange (above) around a neutral zero line.
-- Each card: title, source and period line (from `meta`), a legend, a one-line readout of the hovered or selected
-  month, and `CSV` / `PNG` buttons (the CSV holds exactly the plotted rows).
+- Each card: title with compact `CSV` / `PNG` buttons on the same row (on `--surface`; their accessible names
+  include the chart title; the CSV holds exactly the plotted rows), one short localized source, period and series
+  line, a legend and a one-line readout of the hovered or selected month. The full source text appears once, at the
+  end of the Dashboard, and is written into every PNG.
 - Charts are linked: hovering a month highlights it in every chart; clicking sets `selection.month`, which the
   calendar uses too. Seasonality has no year of its own, so a click picks that month of the latest year.
 - Not shown, because no payload provides them yet: day/night split, FRP distribution, ENSO phase and drought. They
   stay hidden (see "Only what works").
+
+### Calendar
+
+- Labels never collide: when rows are short only every 2nd or 3rd month is labelled (from January); year labels
+  stay at least their own width apart and the last year is kept; a year label cut by the pinned column or the edge
+  of a sideways-scrolled grid is hidden. Row and column headers keep their full names.
+- The tooltip is fixed to the window (above the cell, else below), so no scroll container clips it.
+- On phones the grid scrolls sideways, the month labels stay pinned and the chosen month is brought into view by
+  scrolling the grid only (no animation under reduced motion).
+
+### Estimated values
+
+Three cases, told apart by `estimateCase` (`web/src/state/monthStatus.ts`), each with its own inspector note:
+
+- VIIRS-eq from MODIS (no VIIRS exists): the payload's note.
+- VIIRS-eq from NOAA-20 / NOAA-21 moved to the S-NPP scale (S-NPP has no complete month): own note. The reported
+  VIIRS figure is then that scaled count, so it is also marked "estimated" in the Reported view and in the monthly
+  chart readout.
+- MODIS-eq from VIIRS (no complete MODIS month): own note.
+
+General texts (map legend, Dashboard total) say "another sensor or satellite".
 
 ## Surfaces
 
@@ -113,19 +149,25 @@ Spacing `--space-1..6` (4, 8, 12, 16, 24, 32 px); radii 4, 8, 12 px.
 
 ## Typography
 
-IBM Plex Sans 400/500/600 for body and headings (14 px / 1.4; card titles 14 px / 600, page titles 16 px / 600);
-IBM Plex Mono 400/500 with tabular numerals only for numbers, dates and units (class `.num`). Google Fonts in
+IBM Plex Sans 400/500/600 for body and headings (14 px / 1.4; card titles 14 px / 600, page titles 16 px / 600; the inspector's figure
+of the month and the Dashboard total are 28 px mono);
+IBM Plex Mono 400/500 with tabular numerals only for numbers, dates and units (class `.num`). Counts always group
+thousands, in both languages. Google Fonts in
 `index.html`.
 
 ## Controls
 
-- 44 px targets, 8 px radius, no border. Neutrals on `--raised`; primary on `--ctrl` with `--on-ctrl`.
+- 44 px targets, 8 px radius, no border. Neutrals on `--raised`; primary on `--ctrl` with `--on-ctrl`. Selects and
+  month inputs follow the same rule; selects draw their own chevron.
+- Hover (only under `@media (hover: hover)`) and pressed states mix the fill toward `--text` (neutrals) or
+  `--casing` (filled controls), which keeps AA. None on disabled controls. Only the way into them is animated
+  (150 ms, off under reduced motion): selected states change at once.
 - 18 px checkboxes with `accent-color: var(--ctrl)`; 40 px rows.
 - Segmented controls: `--raised` container with 10 px radius, active button `--ctrl` with `--on-ctrl` text.
 - Visible focus: 2 px ring in `--accent` with a 2 px offset and a `--casing` shadow filling the offset (the accent alone
   has 1.9:1 against the light surface). Calendar cells use a `--text` ring because the chosen month already wears the accent.
-- Keyboard: drawing a polygon needs a pointer; the keyboard alternative is lat/lon + radius. The Dashboard has a month
-  stepper (previous / next) because its charts are pointer-selected.
+- Keyboard: drawing a polygon needs a pointer; the keyboard alternative is lat/lon + radius. The month stepper
+  in the head row is the keyboard way to choose a month for the map and the pointer-selected charts.
 - Accent marks on the map and charts carry a `--casing` outline.
 
 ## Drag handles
@@ -141,8 +183,9 @@ IBM Plex Mono 400/500 with tabular numerals only for numbers, dates and units (c
 
 ## Narrow screens
 
-On screens up to 800 px the left panel is a drawer. The cards stack below the map and the page scrolls; there are
-no handles. 16 px side margin and no horizontal scrolling.
+On screens up to 800 px the header is in the flow (title left-aligned beside the flame, 12 px, one line at 390 px) and the left panel is a drawer. The cards stack below the map and
+the page scrolls; there are no handles. The center card has a fixed height (70dvh) on the Map tab only: the
+Dashboard takes its natural height, with no inner scroll. 16 px side margin and no horizontal scrolling.
 
 ## Ramps
 

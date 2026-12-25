@@ -107,7 +107,9 @@ test.describe("phone width", () => {
 
 test("hover header reveals on top-edge hover and settings changes the language", async ({ page }) => {
   const header = page.getByTestId("hover-header");
-  expect((await header.boundingBox())!.y).toBeLessThan(0);
+  // The pointer starts at (0, 0), inside the hot zone: move it away and wait for the header to slide out.
+  await page.mouse.move(500, 300);
+  await expect.poll(async () => (await header.boundingBox())!.y).toBeLessThan(0);
   await page.mouse.move(500, 2);
   await expect(header).toBeVisible();
   await expect(header).toContainText("Calendario de fuego - NASA Space Apps Challenge");

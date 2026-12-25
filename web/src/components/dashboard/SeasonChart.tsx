@@ -4,14 +4,14 @@ import { linear, monthKey, niceMax, niceTicks, seasonality } from "../../charts/
 import { format } from "../../i18n";
 import { usePrefs, useT } from "../../state/prefs";
 import { MARGIN, XLabel, YAxis, useNumberFormat } from "./Axes";
-import { CHART_HEIGHT, ChartFrame, Legend } from "./ChartFrame";
+import { CHART_HEIGHT, ChartFrame, Legend, type SourceLine } from "./ChartFrame";
 import { bandPath, linePaths, useMonthLink } from "./link";
 
 const PHASES: readonly EnsoPhase[] = ["nino", "nina", "neutral"];
 /** Medians from fewer years than this are drawn hollow and labelled "few years". */
 const FEW_YEARS = 3;
 
-export function SeasonChart({ cal, stats, source, pending }: { cal: CalendarPayload; stats: StatsPayload; source: string; pending: boolean }) {
+export function SeasonChart({ cal, stats, source, pending }: { cal: CalendarPayload; stats: StatsPayload; source: SourceLine; pending: boolean }) {
   const t = useT();
   const { lang } = usePrefs();
   const fmt = useNumberFormat();
@@ -49,7 +49,7 @@ export function SeasonChart({ cal, stats, source, pending }: { cal: CalendarPayl
       {monthName(focus)} ·{" "}
       {PHASES.map((ph) => {
         const r = phaseRows.find((x) => x.month === focus && x.phase === ph);
-        return r && r.median !== null ? `${phaseName[ph]} ${fmt(r.median)} (${r.n_years}${r.n_years < FEW_YEARS ? `, ${d.ensoFew}` : ""})` : `${phaseName[ph]} ${t.calendar.noData}`;
+        return r && r.median !== null ? `${phaseName[ph]} ${fmt(r.median)} (${fmt(r.n_years)}${r.n_years < FEW_YEARS ? `, ${d.ensoFew}` : ""})` : `${phaseName[ph]} ${t.calendar.noData}`;
       }).join(" · ")}
     </>
   );
@@ -111,6 +111,8 @@ export function SeasonChart({ cal, stats, source, pending }: { cal: CalendarPayl
         const ranged = points.filter((p) => p.p10 !== null && p.p90 !== null);
         const normal = points.filter((p) => p.p25 !== null && p.p75 !== null);
         const step = (width - MARGIN.l - MARGIN.r) / 12;
+        // Narrow charts: every other month name, so they do not run into each other.
+        const labelEvery = step < 28 ? 2 : 1;
         const select = (month: number) => {
           // Seasonality has no year of its own: choose that month of the latest year when it has a value.
           if (latestYear !== null && points[month - 1].latest !== null) link.select(monthKey(latestYear, month));
@@ -163,8 +165,8 @@ export function SeasonChart({ cal, stats, source, pending }: { cal: CalendarPayl
                     {rows.map((r) => {
                       const few = r.n_years < FEW_YEARS;
                       const text = few
-                        ? format(d.ensoFewPoint, { phase: phaseName[ph], month: monthName(r.month), n: r.n_years })
-                        : format(d.ensoPoint, { phase: phaseName[ph], median: fmt(r.median), n: r.n_years });
+                        ? format(d.ensoFewPoint, { phase: phaseName[ph], month: monthName(r.month), n: fmt(r.n_years) })
+                        : format(d.ensoPoint, { phase: phaseName[ph], median: fmt(r.median), n: fmt(r.n_years) });
                       return (
                         <circle key={r.month} className={few ? "d-phase-dot few" : "d-phase-dot"} cx={x(r.month)} cy={y(r.median!)} r={4} data-few={few} data-month={r.month}>
                           <title>{text}</title>
@@ -176,7 +178,7 @@ export function SeasonChart({ cal, stats, source, pending }: { cal: CalendarPayl
               })}
             {points.map((p) => (
               <g key={p.month}>
-                <XLabel x={x(p.month)} y={H - 8} text={monthName(p.month)} />
+                {(p.month - 1) % labelEvery === 0 && <XLabel x={x(p.month)} y={H - 8} text={monthName(p.month)} />}
                 <rect
                   className="d-hit"
                   x={x(p.month) - step / 2}

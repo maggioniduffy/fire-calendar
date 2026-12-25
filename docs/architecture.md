@@ -64,10 +64,12 @@ the full period is represented; month requests retain the existing earliest-poin
 
 ## Static publishing
 
-Online there is no API: results are precomputed per area (provinces and departments) and uploaded as JSON to a
-bucket (Cloudflare R2) with paths that mimic the API's; the static web reads them when the build has
-`VITE_DATA_URL` and, without that variable, uses `/api` as in local. `R2_*` credentials in the environment or in
-`.env`.
+Online there is no API: results are precomputed per area (provinces and departments) by `firecal publish export`
+(`make static-export`) as JSON and CSV files with paths that mimic the API's. The static web reads them when the build
+has `VITE_DATA_URL` and, without that variable, uses `/api` as in local. `make static-site` puts the build and the
+export in one directory, which the manual `deploy-demo` workflow uploads to Cloudflare Pages (project
+`fire-calendar`). Its GitHub Actions secrets are `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and
+`FIRMS_MAP_KEY`. Contract: [plan/07-submission.md](../plan/07-submission.md).
 
 ## Tests
 

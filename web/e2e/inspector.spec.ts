@@ -22,11 +22,11 @@ test("figures of the chosen month match the fixture (2015, VIIRS-eq observed)", 
   const box = page.getByTestId("inspector");
 
   await expect(page.getByTestId("inspector-heading")).toHaveText(/^Córdoba · septiembre de 2015$/);
-  await expect(page.getByTestId("inspector-range")).toHaveText("2005-01 – 2016-12");
+  await expect(page.getByTestId("inspector-range")).toHaveCount(0);
   await expect(box.getByTestId("fig-count")).toHaveText(num(s.anomaly.value));
   await expect(box.getByTestId("fig-median")).toHaveText(num(s.anomaly.median));
   const pct = new Intl.NumberFormat("es", { style: "percent", maximumFractionDigits: 0, signDisplay: "exceptZero" }).format(s.anomaly.pct_anomaly);
-  await expect(box.getByTestId("fig-anomaly")).toHaveText(`${pct} · percentil ${Math.round(s.anomaly.percentile)}`);
+  await expect(box.getByTestId("fig-anomaly")).toHaveText(`${pct} · p${Math.round(s.anomaly.percentile)}`);
   const top = s.key_figures.most_active_month;
   await expect(box.getByTestId("fig-most-active")).toContainText(`${num(top.value)}`);
   await expect(box.getByTestId("fig-source")).toContainText(s.meta.source);

@@ -7,10 +7,12 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { ApiError, getCells, getDetections } from "../api/client";
 import { regionInfo } from "../api/staticData";
 import type { BBox, CellsPayload, DetectionsPayload } from "../api/types";
-import { format } from "../i18n";
+import { format, formatNumber } from "../i18n";
 import { usePrefs, useT } from "../state/prefs";
 import { colors, hexToRgb } from "../theme/tokens";
 import { areaBounds, circleRing, toCellsRequest, type LonLat } from "../state/selection";
+import { periodLabel } from "./periodLabel";
+import { fitView, obstacles, type View } from "./mapFit";
 import { useSelection } from "../state/SelectionContext";
 
 // MapLibre resolves its worker next to its own module, which bundling breaks; point it at the copied file.
@@ -25,7 +27,6 @@ export const DETECTION_MIN_ZOOM = 8;
 const CELL_DEG = 0.1;
 const WINDOW_PAD = 0.25;
 
-type View = { longitude: number; latitude: number; zoom: number; pitch: number; bearing: number };
 type Settled = { zoom: number; bounds: BBox };
 type Fetched<T> = { key: string; data: T };
 
@@ -41,17 +42,6 @@ declare global {
   }
 }
 
-/** View that fits `bounds` [west, south, east, north] in a box of the given size. */
-function fitView(bounds: [number, number, number, number], width: number, height: number): View {
-  const vp = new WebMercatorViewport({ width, height }).fitBounds(
-    [
-      [bounds[0], bounds[1]],
-      [bounds[2], bounds[3]],
-    ],
-    { padding: Math.min(24, width / 8, height / 8), maxZoom: 12 },
-  );
-  return { longitude: vp.longitude, latitude: vp.latitude, zoom: vp.zoom, pitch: 0, bearing: 0 };
-}
 
 /** View window as [lat_min, lat_max, lon_min, lon_max], rounded to 2 decimals. */
 function viewBounds(view: View, width: number, height: number): BBox {
@@ -84,6 +74,12 @@ export default function MapView() {
   const t = useT();
   const { theme, lang } = usePrefs();
   const box = useRef<HTMLDivElement>(null);
+  const overlay = useRef<HTMLDivElement>(null);
+  const legend = useRef<HTMLDivElement>(null);
+  /** The user panned or zoomed: from then on a resize keeps their view. */
+  const userMoved = useRef(false);
+  /** Sizes the current fit was computed for (canvas, overlay, legend). */
+  const fitted = useRef("");
   const deck = useRef<DeckGLRef>(null);
   const { state, dispatch } = useSelection();
   const { draw } = state;
@@ -93,13 +89,12 @@ export default function MapView() {
   /** Window the current data was requested for; only replaced when the view leaves it or the mode changes. */
   const [win, setWin] = useState<BBox | null>(null);
   const [cellsData, setCellsData] = useState<Fetched<CellsPayload | "error"> | null>(null);
-  const [detData, setDetData] = useState<Fetched<DetectionsPayload> | null>(null);
-  /** False once /detections answered 404: the map stays on cells. */
-  const [detAvailable, setDetAvailable] = useState(true);
+  /** Answer of the last detections request; "unavailable" (404) and "error" keep that request's map on cells. */
+  const [detData, setDetData] = useState<Fetched<DetectionsPayload | "unavailable" | "error"> | null>(null);
   const settleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const lastView = useRef<View | null>(null);
 
-  const detMode = detAvailable && (settled?.zoom ?? 0) >= DETECTION_MIN_ZOOM;
+  const detMode = (settled?.zoom ?? 0) >= DETECTION_MIN_ZOOM;
 
   /** Records the settled view and decides whether the data window must be requested again. */
   const settle = useCallback((view: View) => {
@@ -117,24 +112,54 @@ export default function MapView() {
     });
   }, []);
 
-  // Fit the view to the area on mount and whenever the area changes.
-  const areaKey = JSON.stringify(state.area);
-  useEffect(() => {
+  // Fit the view to the area on mount, whenever the area changes and, until the user moves the map, whenever the
+  // canvas or what is drawn over it changes size (below 560 px of width the month and legend leave the canvas).
+  const fit = useCallback(() => {
     const el = box.current;
     if (!el) return;
     const { width, height } = el.getBoundingClientRect();
-    const view = fitView(areaBounds(state.area, CORDOBA_BOUNDS, state.area.kind === "region" ? regionInfo(state.area.id)?.bbox : null), Math.max(width, 1), Math.max(height, 1));
+    if (width < 1 || height < 1) return; // hidden tab
+    const covers = obstacles(el, [overlay.current, legend.current]);
+    fitted.current = JSON.stringify([width, height, covers]);
+    const bounds = areaBounds(state.area, CORDOBA_BOUNDS, state.area.kind === "region" ? regionInfo(state.area.id)?.bbox : null);
+    const view = fitView(bounds, width, height, covers);
     lastView.current = view;
     setInitialView(view);
-    setWin(null);
     settle(view);
-    // `areaKey` encodes the area.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [areaKey, settle]);
+  }, [state.area, settle]);
+
+  const areaKey = JSON.stringify(state.area);
+  const fitRef = useRef(fit);
+  useEffect(() => {
+    fitRef.current = fit;
+  }, [fit]);
+  useEffect(() => {
+    userMoved.current = false;
+    setWin(null);
+    fitRef.current();
+  }, [areaKey]);
+
+  const drawing = draw.active;
+  /** Fits again when what the current fit was computed for has changed; a view the user chose is left alone. */
+  const refit = useCallback(() => {
+    const el = box.current;
+    if (!el || userMoved.current || drawing) return;
+    const { width, height } = el.getBoundingClientRect();
+    if (width < 1 || height < 1) return;
+    if (JSON.stringify([width, height, obstacles(el, [overlay.current, legend.current])]) !== fitted.current) fitRef.current();
+  }, [drawing]);
+
+  useEffect(() => {
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(refit);
+    for (const node of [box.current, overlay.current, legend.current]) if (node) ro.observe(node);
+    return () => ro.disconnect();
+  }, [refit]);
 
   useEffect(() => () => clearTimeout(settleTimer.current), []);
 
-  const onViewStateChange = ({ viewState }: { viewState: Record<string, unknown> }) => {
+  const onViewStateChange = ({ viewState, interactionState }: { viewState: Record<string, unknown>; interactionState?: object }) => {
+    if (interactionState && Object.values(interactionState).some(Boolean)) userMoved.current = true;
     const v = viewState as unknown as View;
     lastView.current = v;
     clearTimeout(settleTimer.current);
@@ -157,7 +182,7 @@ export default function MapView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cellsKey]);
 
-  // Raw detections: only from DETECTION_MIN_ZOOM on and while the server has answered something but 404.
+  // Raw detections: only from DETECTION_MIN_ZOOM on; one request per area / period / scale / window.
   const detKey = detMode && cellsBody && cellsKey ? `det:${cellsKey}` : null;
   useEffect(() => {
     if (!detKey || !cellsBody || !cellsBody.bbox) return;
@@ -165,7 +190,7 @@ export default function MapView() {
     getDetections({ ...cellsBody, bbox: cellsBody.bbox }, ctl.signal)
       .then((data) => setDetData({ key: detKey, data }))
       .catch((e: unknown) => {
-        if (!ctl.signal.aborted && e instanceof ApiError && e.status === 404) setDetAvailable(false);
+        if (!ctl.signal.aborted) setDetData({ key: detKey, data: e instanceof ApiError && e.status === 404 ? "unavailable" : "error" });
       });
     return () => ctl.abort();
     // `detKey` encodes the body.
@@ -175,7 +200,9 @@ export default function MapView() {
   const cells = cellsData?.key === cellsKey && cellsData.data !== "error" ? cellsData.data : null;
   const cellsError = cellsData?.key === cellsKey && cellsData.data === "error";
   const lastCells = cellsData && cellsData.data !== "error" ? cellsData.data : null;
-  const dets = detMode && detData?.key === detKey ? detData.data : null;
+  const detAnswer = detMode && detData?.key === detKey ? detData.data : null;
+  const dets = typeof detAnswer === "string" ? null : detAnswer;
+  const detNote = detAnswer === "unavailable" ? t.map.detectionsUnavailable : detAnswer === "error" ? t.map.detectionsError : null;
   const showDetections = dets !== null;
 
   useEffect(() => {
@@ -311,10 +338,8 @@ export default function MapView() {
     dispatch({ type: "drawVertex", vertex: [info.coordinate[0], info.coordinate[1]] });
   };
 
-  const nf = new Intl.NumberFormat(lang === "es" ? "es-AR" : "en-US", { maximumFractionDigits: 1 });
-  const seasonMonthNames = state.mapPeriod.kind === "season" ? state.mapPeriod.months.map((m) => new Intl.DateTimeFormat(lang, { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2001, m - 1, 1)))) : [];
-  const seasonLabelMonths = seasonMonthNames.length > 1 && state.mapPeriod.kind === "season" && state.mapPeriod.months.every((m, i, all) => i === 0 || m === all[i - 1] + 1) ? `${seasonMonthNames[0]}–${seasonMonthNames.at(-1)}` : seasonMonthNames.join("–");
-  const mapPeriodLabel = state.mapPeriod.kind === "month" ? state.month ?? "—" : state.mapPeriod.kind === "range" ? format(t.map.rangeLabel, { start: state.mapPeriod.start, end: state.mapPeriod.end, n: (Number(state.mapPeriod.end.slice(0, 4)) - Number(state.mapPeriod.start.slice(0, 4))) * 12 + Number(state.mapPeriod.end.slice(5)) - Number(state.mapPeriod.start.slice(5)) + 1 }) : format(t.map.seasonLabel, { months: seasonLabelMonths, years: `${state.mapPeriod.years[0]}–${state.mapPeriod.years[1]}`, n: state.mapPeriod.months.length * (state.mapPeriod.years[1] - state.mapPeriod.years[0] + 1) });
+  const num = (v: number) => formatNumber(v, lang);
+  const mapPeriodLabel = periodLabel(t, state.mapPeriod, state.month, lang);
   const total = cells?.total;
   const countText = cellsError
     ? t.map.error
@@ -322,38 +347,13 @@ export default function MapView() {
       ? t.map.loading
       : total === null || total === undefined
         ? t.map.noData
-        : format(t.map.hotspots, { n: nf.format(total) });
+        : format(t.map.hotspots, { n: num(total) });
   const accentCss = colors[theme].accent;
   const [ar, ag, ab] = hexToRgb(accentCss);
 
   return (
-    <div
-      className="map"
-      ref={box}
-      role="region"
-      aria-label={t.map.label}
-      data-testid="map"
-      data-mode={showDetections ? "detections" : "cells"}
-      data-cell-count={cells ? cells.cells.length : undefined}
-      data-detection-count={dets ? dets.points.length : undefined}
-    >
-      {initialView && (
-        <DeckGL
-          ref={deck}
-          initialViewState={initialView}
-          controller={{ doubleClickZoom: !draw.active }}
-          layers={deckLayers}
-          pickingRadius={6}
-          getCursor={({ isHovering, isDragging }) =>
-            draw.active ? "crosshair" : isDragging ? "grabbing" : isHovering ? "pointer" : "grab"
-          }
-          onClick={onMapClick}
-          onViewStateChange={onViewStateChange}
-        >
-          <BaseMap mapStyle={BASEMAP[theme]} attributionControl={{ compact: true }} />
-        </DeckGL>
-      )}
-      <div className="map-overlay" data-testid="map-overlay">
+    <div className="map-wrap" role="region" aria-label={t.map.label}>
+      <div className="map-overlay" ref={overlay} data-testid="map-overlay" data-kind={state.mapPeriod.kind}>
         <div className="month num" data-testid="map-month">
           {mapPeriodLabel}
         </div>
@@ -361,14 +361,39 @@ export default function MapView() {
           {countText}
         </p>
       </div>
-      <div className="map-legend" data-testid="map-legend">
+      <div
+        className="map"
+        ref={box}
+        data-testid="map"
+        data-mode={showDetections ? "detections" : "cells"}
+        data-cell-count={cells ? cells.cells.length : undefined}
+        data-detection-count={dets ? dets.points.length : undefined}
+      >
+        {initialView && (
+          <DeckGL
+            ref={deck}
+            initialViewState={initialView}
+            controller={{ doubleClickZoom: !draw.active }}
+            layers={deckLayers}
+            pickingRadius={6}
+            getCursor={({ isHovering, isDragging }) =>
+              draw.active ? "crosshair" : isDragging ? "grabbing" : isHovering ? "pointer" : "grab"
+            }
+            onClick={onMapClick}
+            onViewStateChange={onViewStateChange}
+          >
+            <BaseMap mapStyle={BASEMAP[theme]} attributionControl={{ compact: true }} onIdle={refit} />
+          </DeckGL>
+        )}
+      </div>
+      <div className="map-legend" ref={legend} data-testid="map-legend">
         {showDetections ? (
           <>
             <p>{t.map.legendDetections}</p>
             {dets.truncated && (
-              <p className="num">{format(t.map.legendTruncated, { shown: dets.points.length, total: dets.total })}</p>
+              <p className="num">{format(t.map.legendTruncated, { shown: num(dets.points.length), total: num(dets.total) })}</p>
             )}
-            {(dets.sampled || dets.truncated) && <p className="num">{format(t.map.sample, { shown: dets.points.length, total: dets.total })}</p>}
+            {(dets.sampled || dets.truncated) && <p className="num">{format(t.map.sample, { shown: num(dets.points.length), total: num(dets.total) })}</p>}
           </>
         ) : (
           <>
@@ -379,11 +404,12 @@ export default function MapView() {
                 aria-hidden="true"
                 style={{ background: `linear-gradient(to right, rgba(${ar},${ag},${ab},0.24), rgba(${ar},${ag},${ab},1))` }}
               />
-              {nf.format(maxValue)}
+              {num(maxValue)}
             </div>
           </>
         )}
         {shown?.cells.some((c) => c.estimated) && !showDetections && <p>{t.map.legendEstimated}</p>}
+        {detNote && <p data-testid="map-detections-note">{detNote}</p>}
       </div>
     </div>
   );

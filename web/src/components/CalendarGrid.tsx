@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { EnsoBlock } from "../api/types";
 import type { MapPeriod } from "../state/selection";
 import { divergingColor, sequentialColor } from "../charts/scales";
-import { format } from "../i18n";
-import { statusView } from "../state/monthStatus";
+import { format, formatNumber } from "../i18n";
+import { earlyViirsEq, statusView } from "../state/monthStatus";
 import { usePrefs, useT } from "../state/prefs";
-import { cellAt, ensoAt, ensoIndex, neighbour, ymKey, type CalendarCell, type CalendarGrid as Grid } from "./calendarModel";
+import { cellAt, ensoAt, ensoIndex, monthLabelStep, neighbour, yearLabels, ymKey, type CalendarCell, type CalendarGrid as Grid } from "./calendarModel";
+import { CalendarTooltip } from "./CalendarTooltip";
 import "./Calendar.css";
 
 export type CalendarMode = "count" | "anomaly";
@@ -13,7 +14,7 @@ export type CalendarMode = "count" | "anomaly";
 interface Props {
   grid: Grid;
   mode: CalendarMode;
-  /** Scale of the payload ("viirs_eq" | "modis_eq"): MODIS drift is only noted where MODIS counts are part of the figure. */
+  /** Scale of the payload ("viirs_eq" | "modis_eq"), the one plotted: decides the MODIS drift and early VIIRS-eq notes. */
   scale: string;
   /** ENSO block of the payload; null hides the phase strip. */
   enso: EnsoBlock | null;
@@ -23,18 +24,6 @@ interface Props {
   mapPeriod?: MapPeriod;
   onRange?: (start: string, end: string) => void;
 }
-
-interface Tip {
-  ym: string;
-  x: number;
-  y: number;
-  /** Cell too close to the top of the card: draw the tooltip under it instead. */
-  below: boolean;
-}
-
-/** Year columns narrower than this get a label only every {@link LABEL_EVERY} years (plus the last one). */
-const MIN_LABEL_WIDTH = 28;
-const LABEL_EVERY = 5;
 
 /** Month name for a "YYYY-MM"; `style` "long" for sentences and tooltips, "narrow" for column heads. */
 export function monthName(lang: string, month: number, style: "long" | "narrow" | "short" = "long"): string {
@@ -46,38 +35,87 @@ export function CalendarGrid({ grid, mode, scale, enso, selected, onSelect, mapP
   const { theme, lang } = usePrefs();
   const wrap = useRef<HTMLDivElement>(null);
   const [focusYm, setFocusYm] = useState<string | null>(null);
-  const [tip, setTip] = useState<Tip | null>(null);
-  const [sparse, setSparse] = useState(false);
+  const [tip, setTip] = useState<{ ym: string; anchor: HTMLElement } | null>(null);
+  /** Distance between two columns / rows of cells, px; decides which labels are shown. */
+  const [pitch, setPitch] = useState({ x: Infinity, y: Infinity });
   const nYears = grid.years.length;
   const ensoByYm = useMemo(() => ensoIndex(enso), [enso]);
 
-  // Thin the year labels when the columns are too narrow for them (full year stays in aria-label).
+  // Thin the labels when rows or columns are too small for them (the full name stays in aria-label).
   useEffect(() => {
-    const el = wrap.current;
+    const el = wrap.current?.querySelector<HTMLElement>(".cal-grid");
     if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(([entry]) => {
-      const colWidth = (entry.contentRect.width - 28) / Math.max(1, nYears);
-      setSparse(colWidth < MIN_LABEL_WIDTH);
+    const ro = new ResizeObserver(() => {
+      const first = el.querySelector("[role=gridcell]")?.getBoundingClientRect();
+      if (first && first.width > 0) setPitch({ x: first.width + 2, y: first.height + 2 });
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, [nYears]);
 
-  const num = (v: number) => v.toLocaleString(lang, { maximumFractionDigits: 1 });
+  // Narrow screens: the grid scrolls sideways, so bring the chosen month into view. Only the grid's own
+  // scrollLeft moves (scrollIntoView would move the page too).
+  const scrolled = useRef(false);
+  useLayoutEffect(() => {
+    const el = wrap.current;
+    if (!el || !selected) return;
+    const reveal = (smooth: boolean) => {
+      const cell = el.querySelector<HTMLElement>(`[data-ym="${selected}"]`);
+      const pinned = el.querySelector<HTMLElement>(".cal-rowhead");
+      if (!cell || !pinned || el.scrollWidth <= el.clientWidth) return;
+      const view = el.getBoundingClientRect();
+      const box = cell.getBoundingClientRect();
+      const start = view.left + pinned.getBoundingClientRect().width;
+      if (box.left >= start && box.right <= view.right) return;
+      const left = el.scrollLeft + box.left + box.width / 2 - (start + view.right) / 2;
+      const still = !smooth || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (el.scrollTo) el.scrollTo({ left, behavior: still ? "auto" : "smooth" });
+      else el.scrollLeft = left;
+    };
+    reveal(scrolled.current);
+    scrolled.current = true;
+    if (typeof ResizeObserver === "undefined") return;
+    // A change of width (rotation, resizing the window) reveals it again, without animation.
+    let width = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== width) reveal(false);
+      width = el.clientWidth;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [selected, nYears]);
+
+  // Year labels cut by the sideways scroll are hidden; runs after every render and on scroll or resize.
+  useLayoutEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const mark = () => {
+      const view = el.getBoundingClientRect();
+      const start = view.left + (el.querySelector(".cal-corner")?.getBoundingClientRect().width ?? 0);
+      const scrolls = el.scrollWidth > el.clientWidth;
+      for (const text of el.querySelectorAll<HTMLElement>(".cal-coltext")) {
+        const box = text.getBoundingClientRect();
+        text.dataset.cut = String(scrolls && (box.left < start - 0.5 || box.right > view.right + 0.5));
+      }
+    };
+    mark();
+    el.addEventListener("scroll", mark, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(mark);
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", mark);
+      ro?.disconnect();
+    };
+  });
+
+  const num = (v: number) => formatNumber(v, lang);
   const label = (c: CalendarCell) => `${monthName(lang, c.month)} ${c.year}`;
   const roving = focusYm && grid.cells.has(focusYm) ? focusYm : selected ?? ymKey(grid.years[0], 1);
 
   const colorOf = (c: CalendarCell) =>
     mode === "count" ? sequentialColor(c.value, grid.max, theme) : divergingColor(c.ratio, theme);
 
-  const show = (el: HTMLElement, ym: string) => {
-    const w = wrap.current?.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    if (!w) return;
-    const x = Math.min(Math.max(r.left - w.left + r.width / 2, 100), Math.max(100, w.width - 100));
-    const below = r.top - w.top < 110;
-    setTip({ ym, x, y: below ? r.bottom - w.top : r.top - w.top, below });
-  };
+  const show = (anchor: HTMLElement, ym: string) => setTip({ ym, anchor });
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>, c: CalendarCell) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -95,6 +133,8 @@ export function CalendarGrid({ grid, mode, scale, enso, selected, onSelect, mapP
   const tipCell = tip ? cellAt(grid, tip.ym) : null;
   const tipStatus = tipCell && tipCell.value !== null ? statusView(tipCell.statusInfo, scale, t) : null;
   const tipRatio = tipCell?.ratio ?? null;
+  const monthStep = monthLabelStep(pitch.y);
+  const yearOn = yearLabels(nYears, pitch.x);
 
   return (
     <div className="cal-wrap" ref={wrap} onMouseLeave={() => setTip(null)}>
@@ -104,27 +144,24 @@ export function CalendarGrid({ grid, mode, scale, enso, selected, onSelect, mapP
         aria-label={t.calendar.gridLabel}
         data-testid="calendar-grid"
         data-mode={mode}
-        data-sparse={sparse}
         style={{ "--years": nYears } as CSSProperties}
       >
         <div className="cal-row" role="row">
           <span className="cal-corner" role="columnheader" aria-hidden="true" />
           {grid.years.map((year, i) => (
-            <span
-              key={year}
-              className="cal-colhead num"
-              role="columnheader"
-              aria-label={String(year)}
-              data-labelled={i % LABEL_EVERY === 0 || i === nYears - 1}
-            >
-              {year}
+            <span key={year} className="cal-colhead num" role="columnheader" aria-label={String(year)}>
+              <span className="cal-coltext" data-labelled={yearOn[i]}>
+                {year}
+              </span>
             </span>
           ))}
         </div>
         {Array.from({ length: 12 }, (_, mi) => (
           <div className="cal-row" role="row" key={mi}>
             <span className="cal-rowhead" role="rowheader" aria-label={monthName(lang, mi + 1)}>
-              {monthName(lang, mi + 1, "short")}
+              <span className="cal-rowtext" data-labelled={mi % monthStep === 0}>
+                {monthName(lang, mi + 1, "short")}
+              </span>
             </span>
             {grid.years.map((year) => {
               const c = cellAt(grid, ymKey(year, mi + 1));
@@ -200,7 +237,7 @@ export function CalendarGrid({ grid, mode, scale, enso, selected, onSelect, mapP
       )}
 
       {tip && tipCell && (
-        <div className={`cal-tip${tip.below ? " below" : ""}`} id="cal-tip" role="tooltip" data-testid="calendar-tooltip" style={{ left: tip.x, top: tip.y }}>
+        <CalendarTooltip anchor={tip.anchor}>
           <strong>{label(tipCell)}</strong>
           {tipCell.value === null ? (
             <span>{t.calendar.noData}</span>
@@ -236,7 +273,10 @@ export function CalendarGrid({ grid, mode, scale, enso, selected, onSelect, mapP
             </span>
           )}
           {tipStatus?.drift && <span data-testid="tip-drift">{t.status.drift}</span>}
-        </div>
+          {tipCell.value !== null && earlyViirsEq(scale, tipCell.status, tipCell.year, tipCell.month) && (
+            <span data-testid="tip-early-viirs">{t.status.earlyViirs}</span>
+          )}
+        </CalendarTooltip>
       )}
     </div>
   );

@@ -3,12 +3,14 @@ import { linear, monthlySeries, niceMax, niceTicks, type MonthPoint } from "../.
 import type { CalendarPayload } from "../../api/types";
 import { useT, usePrefs } from "../../state/prefs";
 import { MARGIN, XLabel, YAxis, useNumberFormat } from "./Axes";
-import { CHART_HEIGHT, ChartFrame, Legend, type LegendItem } from "./ChartFrame";
+import { CHART_HEIGHT, ChartFrame, Legend, type LegendItem, type SourceLine } from "./ChartFrame";
 import { bandPath, linePaths, useMonthLink } from "./link";
 
 interface Props {
   cal: CalendarPayload;
-  source: string;
+  source: SourceLine;
+  /** The period has VIIRS-eq months extrapolated with the Terra-only factor. */
+  earlyViirs: boolean;
 }
 
 type Pt = { x: number; y: number };
@@ -28,7 +30,7 @@ function runs(points: (Pt | null)[], dashed: boolean[]): { d: string; dashed: bo
   return out.map((r) => ({ d: linePaths(r.pts)[0], dashed: r.dashed }));
 }
 
-export function MonthlyChart({ cal, source }: Props) {
+export function MonthlyChart({ cal, source, earlyViirs }: Props) {
   const t = useT();
   const { lang } = usePrefs();
   const fmt = useNumberFormat();
@@ -65,6 +67,7 @@ export function MonthlyChart({ cal, source }: Props) {
       {shown.lo !== null && shown.hi !== null ? ` (${fmt(shown.lo)}–${fmt(shown.hi)})` : ""}
       {shown.modisReported !== null ? ` · ${d.modisReported} ${fmt(shown.modisReported)}` : ""}
       {shown.viirsReported !== null ? ` · ${d.viirsReported} ${fmt(shown.viirsReported)}` : ""}
+      {shown.viirsReportedEstimated ? ` (${t.calendar.estimated})` : ""}
     </>
   ) : undefined;
 
@@ -77,11 +80,14 @@ export function MonthlyChart({ cal, source }: Props) {
       legend={<Legend items={legendItems} />}
       readout={readout}
       note={
-        unverified ? (
-          <p className="dash-note muted" data-testid="dash-band-note">
-            {lang === "es" ? cal.band.note_es : cal.band.note_en}
-          </p>
-        ) : undefined
+        <>
+          {unverified && (
+            <p className="dash-note muted" data-testid="dash-band-note">
+              {lang === "es" ? cal.band.note_es : cal.band.note_en}
+            </p>
+          )}
+          {earlyViirs && <p className="dash-note muted">{t.status.legendEarlyViirs}</p>}
+        </>
       }
     >
       {(width) => {

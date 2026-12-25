@@ -22,25 +22,28 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${staticPort}` },
     },
   ],
+  // Both previews bind to 127.0.0.1, the address Playwright polls ("localhost" may resolve to ::1).
   webServer: [
     {
     // Build in e2e mode (enables the `window.__firecal` map test hook), then serve the static bundle.
-    command: `pnpm exec vite build --mode e2e && pnpm exec vite preview --port ${port} --strictPort`,
+    command: `pnpm exec vite build --mode e2e && pnpm exec vite preview --host 127.0.0.1 --port ${port} --strictPort`,
     url: `http://127.0.0.1:${port}`,
     // Never reuse: a server left running may serve a build without the test hook.
     reuseExistingServer: false,
-    // The CI runner builds deck.gl + MapLibre slowly; 120 s was not enough there.
-    timeout: 300_000,
+    // Piped so a hang shows in the CI log.
+    stdout: "pipe",
+    timeout: 120_000,
   },
     {
       // Relative data URL, same origin as the page (as in production): the fixtures are linked at dist/static-e2e/data.
       command:
         `VITE_DATA_URL=/data pnpm exec vite build --mode e2e --outDir dist/static-e2e --emptyOutDir && ` +
         `ln -sfn ../../e2e/fixtures/static dist/static-e2e/data && ` +
-        `pnpm exec vite preview --outDir dist/static-e2e --port ${staticPort} --strictPort`,
+        `pnpm exec vite preview --outDir dist/static-e2e --host 127.0.0.1 --port ${staticPort} --strictPort`,
       url: `http://127.0.0.1:${staticPort}/data/manifest.json`,
       reuseExistingServer: false,
-      timeout: 300_000,
+      stdout: "pipe",
+      timeout: 120_000,
     },
   ],
 });

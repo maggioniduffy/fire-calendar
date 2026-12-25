@@ -25,7 +25,14 @@ from pydantic import ValidationError
 from firecal.stages.calendar.area import ARG_BBOX, PolygonArea, describe
 from firecal.stages.calendar.cells import _outline
 from firecal.stages.calendar.climatology import climatology, last_available
-from firecal.stages.calendar.export import DETECTIONS_NOTE, _detections, calendar_csv
+from firecal.stages.calendar.export import (
+    DETECTIONS_NOTE,
+    FIRMS_SOURCE,
+    _detections,
+    calendar_csv,
+    default_detections_dir,
+    detection_levels,
+)
 from firecal.stages.calendar.service import (
     CalendarRequest,
     area_matrix,
@@ -43,7 +50,6 @@ VERSION = 1
 SCALES = ("viirs_eq", "modis_eq")
 DEFAULT_AREA = "p-cordoba"
 SUBTREES = ("calendar", "stats", "export", "areas", "cells")
-DETECTION_SOURCE = "NASA FIRMS (MODIS, VIIRS S-NPP, VIIRS NOAA-20)"
 
 
 class PreloadedStore(SeriesStore):
@@ -228,11 +234,10 @@ def national_detections(
     if tile_deg <= 0:
         raise ValueError("tile_deg must be positive")
     from firecal.stages.calendar.area import PolygonArea, _normalize
-    from firecal.stages.calendar.export import default_detections_dir
     from firecal.stages.calendar.service import resolve
 
     root = Path(detections_dir) if detections_dir is not None else default_detections_dir()
-    files = sorted(root.glob("product=*/year=*/part-0.parquet")) if root.is_dir() else []
+    files = detection_levels(root)
     if not files:
         return 0
     # ARG bbox selects national points; `_detections` applies shared FIRMS filters.
@@ -245,12 +250,7 @@ def national_detections(
     area._polygons = _normalize(geojson)
     period_start, period_end = store.manifest.period_start.year, store.manifest.period_end.year
     years = sorted(
-        {
-            int(f.parent.name.split("=")[1])
-            for f in files
-            if period_start <= int(f.parent.name.split("=")[1]) <= period_end
-            and (years_only is None or int(f.parent.name.split("=")[1]) in years_only)
-        }
+        y for y in files if period_start <= y <= period_end and (years_only is None or y in years_only)
     )
     written = 0
     for year in years:
@@ -409,7 +409,7 @@ def export_static(
             "fields": ["lat", "lon", "acq_date", "acq_time", "sensor", "frp", "daynight", "confidence"],
             "tile_deg": detections_tile_deg,
             "months": n_detection_months,
-            "source": DETECTION_SOURCE,
+            "source": FIRMS_SOURCE,
             "note": DETECTIONS_NOTE,
         },
         "partial": only is not None,

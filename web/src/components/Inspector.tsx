@@ -1,4 +1,5 @@
-import { format } from "../i18n";
+import { Fragment } from "react";
+import { format, periodMonths } from "../i18n";
 import { areaName } from "../state/areaName";
 import {
   buildInspectorModel,
@@ -8,10 +9,20 @@ import {
   formatPeriod,
   NO_VALUE,
 } from "../state/inspectorModel";
-import { statusView } from "../state/monthStatus";
+import { earlyViirsEq, estimateCase, statusView } from "../state/monthStatus";
 import { usePrefs, useT } from "../state/prefs";
 import { useSelection } from "../state/SelectionContext";
 import { Downloads } from "./Downloads";
+
+/** A " · "-joined value that may wrap between its parts: the separator travels with the part after it. */
+function Units({ text }: { text: string }) {
+  return text.split(" · ").map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && " "}
+      <span className="unit">{i > 0 ? `· ${part}` : part}</span>
+    </Fragment>
+  ));
+}
 
 /** Key figures of the selected area and month (SA3.4): `stats.key_figures`, `stats.anomaly` and `calendar.months`. */
 function AreaFigures() {
@@ -44,13 +55,24 @@ function AreaFigures() {
   const provisionalNote =
     (lang === "en" ? meta.provisional_note_en : meta.provisional_note_es) || t.status.provisionalFallbackNote;
 
+  const source = periodMonths(meta.period);
+  const estimate = estimateCase(state.scale, model.row);
+  const estimatedTag = estimate && <span className="flag">{t.inspector.estimatedTag}</span>;
+  // The payload's note describes VIIRS-eq estimated from MODIS only; the other two cases have their own text.
+  const estimateText =
+    estimate === "from-viirs-satellite"
+      ? t.inspector.estimatedFromSatellite
+      : estimate === "modis-from-viirs"
+        ? t.inspector.estimatedModis
+        : estimatedNote;
+
   return (
     <>
-      <h2 className="card-title" id="inspector-title" data-testid="inspector-heading">
+      <h2 className="card-title inspector-head" id="inspector-title" data-testid="inspector-heading">
         {heading(model.ref ? formatMonth(model.ref, lang) : t.inspector.noMonth)}
       </h2>
       {status.provisional && (
-        <div className="stack" data-testid="provisional-box">
+        <div className="inspector-block" data-testid="provisional-box">
           <p>
             <span className="flag status-badge" data-testid="provisional-badge">
               {t.status.provisional}
@@ -61,36 +83,51 @@ function AreaFigures() {
           </p>
         </div>
       )}
-      <p className="muted num" data-testid="inspector-range">
-        {calendar.period.start} – {calendar.period.end}
-      </p>
-      <dl className="rows figures" data-testid="area-figures">
+      <div data-testid="area-figures">
         {model.harmonized ? (
-          <div className="row">
-            <dt>{t.inspector.monthCount}</dt>
-            <dd className="num" data-testid="fig-count">
-              {formatCount(anomaly.value ?? column, lang)}
-              {model.estimated && <span className="flag">{t.inspector.estimatedTag}</span>}
-            </dd>
-          </div>
+          <dl className="lead">
+            <div>
+              <dt>{t.inspector.monthCount}</dt>
+              <dd className="num" data-testid="fig-count">
+                <span className="lead-value">{formatCount(anomaly.value ?? column, lang)}</span>
+                {estimatedTag}
+              </dd>
+            </div>
+          </dl>
         ) : (
-          <>
-            <div className="row">
+          <dl className="lead">
+            <div>
               <dt>{t.inspector.monthCountModis}</dt>
               <dd className="num" data-testid="fig-modis">
-                {formatCount(model.reported?.modis, lang)}
+                <span className="lead-value">{formatCount(model.reported?.modis, lang)}</span>
               </dd>
             </div>
-            <div className="row">
+            <div>
               <dt>{t.inspector.monthCountViirs}</dt>
               <dd className="num" data-testid="fig-viirs">
-                {formatCount(model.reported?.viirs, lang)}
+                <span className="lead-value">{formatCount(model.reported?.viirs, lang)}</span>
+                {estimatedTag}
               </dd>
             </div>
-          </>
+          </dl>
         )}
         {model.harmonized && (
-          <>
+          <dl className="rows figures">
+            <div className="row">
+              <dt>{t.inspector.anomaly}</dt>
+              <dd className="num" data-testid="fig-anomaly">
+                {anomaly.percentile === null ? (
+                  NO_VALUE
+                ) : (
+                  <Units
+                    text={format(t.inspector.anomalyValue, {
+                      pct: formatPercent(anomaly.pct_anomaly, lang),
+                      p: Math.round(anomaly.percentile),
+                    })}
+                  />
+                )}
+              </dd>
+            </div>
             <div className="row">
               <dt>{t.inspector.median}</dt>
               <dd className="num" data-testid="fig-median">
@@ -98,60 +135,64 @@ function AreaFigures() {
               </dd>
             </div>
             <div className="row">
-              <dt>{t.inspector.anomaly}</dt>
-              <dd className="num" data-testid="fig-anomaly">
-                {anomaly.percentile === null
-                  ? NO_VALUE
-                  : format(t.inspector.anomalyValue, {
-                      pct: formatPercent(anomaly.pct_anomaly, lang),
-                      p: Math.round(anomaly.percentile),
-                    })}
-              </dd>
-            </div>
-            <div className="row">
               <dt>{t.inspector.mostActive}</dt>
               <dd className="num" data-testid="fig-most-active">
-                {mostActive
-                  ? format(t.inspector.mostActiveValue, { month: formatMonth(mostActive, lang), n: formatCount(mostActive.value, lang) })
-                  : NO_VALUE}
+                {mostActive ? (
+                  <Units text={format(t.inspector.mostActiveValue, { month: formatMonth(mostActive, lang, "short"), n: formatCount(mostActive.value, lang) })} />
+                ) : (
+                  NO_VALUE
+                )}
               </dd>
             </div>
-          </>
+          </dl>
         )}
-        <div className="row">
-          <dt>{t.inspector.source}</dt>
-          <dd data-testid="fig-source">
-            <span lang="en">{meta.source}</span>
-            {lang === "es" && (
-              <span className="muted" data-testid="source-lang-note">
-                {" "}
-                ({t.status.sourceInEnglish})
-              </span>
-            )}
-          </dd>
-        </div>
-        {status.sourceText && (
+      </div>
+      <p className="muted num source-short" data-testid="fig-source-short">
+        <Units text={format(t.shortSource, source)} />
+      </p>
+      <details className="source-details" data-testid="source-details">
+        <summary>{t.inspector.details}</summary>
+        <dl className="rows figures">
           <div className="row">
-            <dt>{t.status.sourceLevel}</dt>
-            <dd data-testid="fig-source-level">{status.sourceText}</dd>
+            <dt>{t.inspector.source}</dt>
+            <dd data-testid="fig-source">
+              <span lang="en">{meta.source}</span>
+              {lang === "es" && (
+                <span className="muted" data-testid="source-lang-note">
+                  {" "}
+                  ({t.status.sourceInEnglish})
+                </span>
+              )}
+            </dd>
           </div>
-        )}
-        <div className="row">
-          <dt>{t.inspector.dataPeriod}</dt>
-          <dd className="num" data-testid="fig-period">
-            {formatPeriod(meta.period)}
-          </dd>
-        </div>
-        <div className="row">
-          <dt>{t.inspector.calibration}</dt>
-          <dd className="num" data-testid="fig-calibration">
-            {meta.calibration_version ?? NO_VALUE}
-          </dd>
-        </div>
-      </dl>
+          {status.sourceText && (
+            <div className="row">
+              <dt>{t.status.sourceLevel}</dt>
+              <dd data-testid="fig-source-level">{status.sourceText}</dd>
+            </div>
+          )}
+          <div className="row">
+            <dt>{t.inspector.dataPeriod}</dt>
+            <dd className="num" data-testid="fig-period">
+              {formatPeriod(meta.period)}
+            </dd>
+          </div>
+          <div className="row">
+            <dt>{t.inspector.calibration}</dt>
+            <dd className="num" data-testid="fig-calibration">
+              {meta.calibration_version ?? NO_VALUE}
+            </dd>
+          </div>
+        </dl>
+      </details>
       {status.drift && (
         <p className="muted" data-testid="drift-note">
           {t.status.drift}
+        </p>
+      )}
+      {model.row && column !== null && earlyViirsEq(state.scale, model.row.viirs_eq_status, model.row.year, model.row.month) && (
+        <p className="muted" data-testid="early-viirs-note">
+          {t.status.earlyViirs}
         </p>
       )}
       {!model.harmonized && (
@@ -159,10 +200,10 @@ function AreaFigures() {
           {t.inspector.reportedNote}
         </p>
       )}
-      {model.estimated && (
+      {estimate && (
         <div className="stack" data-testid="estimated-note">
-          <p className="muted">{estimatedNote}</p>
-          {!calendar.band.verified && (
+          <p className="muted">{estimateText}</p>
+          {model.estimated && !calendar.band.verified && (
             <p className="muted" data-testid="band-note">
               {format(t.inspector.bandUnverified, { note })}
             </p>

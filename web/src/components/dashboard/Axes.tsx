@@ -1,10 +1,11 @@
+import { formatNumber } from "../../i18n";
 import { usePrefs } from "../../state/prefs";
 
 /** Locale-aware number formatter for chart labels (null = no value). */
 export function useNumberFormat(): (v: number | null | undefined, digits?: number) => string {
   const { lang } = usePrefs();
   return (v, digits = 1) =>
-    v === null || v === undefined ? "–" : v.toLocaleString(lang, { maximumFractionDigits: digits });
+    v === null || v === undefined ? "–" : formatNumber(v, lang, digits);
 }
 
 export const MARGIN = { l: 48, r: 12, t: 12, b: 26 } as const;

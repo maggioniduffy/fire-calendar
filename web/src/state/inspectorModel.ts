@@ -1,5 +1,6 @@
 import type { CalendarPayload, MonthRow, StatsPayload, YM } from "../api/types";
 import type { UiScale } from "./selection";
+import { formatNumber } from "../i18n";
 
 /** What the inspector shows for the chosen month, derived from the /calendar and /stats answers. */
 export interface InspectorModel {
@@ -33,7 +34,7 @@ export const NO_VALUE = "—";
 
 export function formatCount(value: number | null | undefined, lang: string): string {
   if (value === null || value === undefined) return NO_VALUE;
-  return new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(value);
+  return formatNumber(value, lang);
 }
 
 /** "+13 %" from a ratio (0.1296); signed. */
@@ -42,9 +43,9 @@ export function formatPercent(ratio: number | null | undefined, lang: string): s
   return new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 0, signDisplay: "exceptZero" }).format(ratio);
 }
 
-/** "septiembre de 2015" / "September 2015". */
-export function formatMonth(ym: YM, lang: string): string {
-  return new Intl.DateTimeFormat(lang, { month: "long", year: "numeric", timeZone: "UTC" }).format(Date.UTC(ym.year, ym.month - 1, 1));
+/** "septiembre de 2015" / "September 2015"; short: "sept 2015" / "Sep 2015". */
+export function formatMonth(ym: YM, lang: string, month: "long" | "short" = "long"): string {
+  return new Intl.DateTimeFormat(lang, { month, year: "numeric", timeZone: "UTC" }).format(Date.UTC(ym.year, ym.month - 1, 1));
 }
 
 /** "2005-01-01/2016-12-31" -> "2005-01-01 – 2016-12-31". */

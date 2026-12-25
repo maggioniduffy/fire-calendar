@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import es from "./es";
 import en from "./en";
+import { formatNumber, periodMonths } from ".";
 
 function keys(obj: object, prefix = ""): string[] {
   return Object.entries(obj).flatMap(([k, v]) =>
@@ -46,5 +47,17 @@ describe("i18n catalogues", () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("UI numbers and periods", () => {
+  it("groups thousands in both languages, also with four digits", () => {
+    expect([formatNumber(5422, "es"), formatNumber(5422, "en")]).toEqual(["5.422", "5,422"]);
+    expect(formatNumber(165864.2, "es", 0)).toBe("165.864");
+    expect(formatNumber(105.54, "es")).toBe("105,5");
+  });
+
+  it("shortens a payload period to its months", () => {
+    expect(periodMonths("2000-11-01/2026-11-30")).toEqual({ start: "2000-11", end: "2026-11" });
   });
 });

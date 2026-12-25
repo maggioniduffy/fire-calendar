@@ -4,10 +4,10 @@ import { anomalies, linear, niceTicks } from "../../charts/dashboard-scales";
 import { format } from "../../i18n";
 import { useT } from "../../state/prefs";
 import { MARGIN, XLabel, YAxis, useNumberFormat } from "./Axes";
-import { CHART_HEIGHT, ChartFrame, Legend } from "./ChartFrame";
+import { CHART_HEIGHT, ChartFrame, Legend, type SourceLine } from "./ChartFrame";
 import { useMonthLink } from "./link";
 
-export function AnomalyChart({ cal, stats, source, pending }: { cal: CalendarPayload; stats: StatsPayload; source: string; pending: boolean }) {
+export function AnomalyChart({ cal, stats, source, pending }: { cal: CalendarPayload; stats: StatsPayload; source: SourceLine; pending: boolean }) {
   const t = useT();
   const fmt = useNumberFormat();
   const link = useMonthLink();

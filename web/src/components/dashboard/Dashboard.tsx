@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { monthlySeries, parseMonthKey } from "../../charts/dashboard-scales";
-import { format } from "../../i18n";
+import { parseMonthKey } from "../../charts/dashboard-scales";
+import { format, periodMonths } from "../../i18n";
+import { hasEarlyViirsEq } from "../../state/monthStatus";
 import { usePrefs, useT } from "../../state/prefs";
 import { useSelection } from "../../state/SelectionContext";
 import { useNumberFormat } from "./Axes";
@@ -37,51 +38,38 @@ export function Dashboard() {
 
   const { calendar: cal, stats, statsPending } = data;
   const d = t.dashboard;
+  // Full text once (end of the tab and in every PNG); each chart shows the short localized line.
   const source = `${d.source}: ${cal.meta.source} · ${d.period}: ${cal.meta.period.replace("/", " – ")} · ${d.series}: ${d.seriesNames[cal.scale]}`;
+  const shortLine = `${format(t.shortSource, periodMonths(cal.meta.period))} · ${format(d.seriesLine, { name: d.seriesNames[cal.scale] })}`;
+  const line = { short: shortLine, full: source };
   const kf = stats.key_figures;
-  // Keyboard path for the linked charts: step the chosen month through the months of the period.
-  const keys = monthlySeries(cal).map((p) => p.key);
-  const at = state.month ? keys.indexOf(state.month) : -1;
-  const step = (by: number) => {
-    const next = keys[at < 0 ? keys.length - 1 : at + by];
-    if (next) dispatch({ type: "setMonth", month: next });
-  };
-
+  const earlyViirs = hasEarlyViirsEq(cal.scale, cal.months);
   return (
     <LinkContext.Provider value={link}>
       <div className="dashboard-body" aria-label={d.label} data-testid="dashboard">
         <div className="dash-summary">
           <p className="dash-total-label muted">{d.total}</p>
           <p className="dash-total num" data-testid="dashboard-total">
-            {fmt(kf.total)}
+            {fmt(kf.total, 0)}
           </p>
           <p className="muted num">
-            {format(d.totalDetail, { cells: cal.n_cells, start: cal.period.start, end: cal.period.end })}
+            {format(d.totalDetail, { cells: fmt(cal.n_cells), start: cal.period.start, end: cal.period.end })}
           </p>
           {kf.includes_estimated && (
             <p className="muted" data-testid="dashboard-estimated">
-              {format(d.estimatedIncluded, { n: kf.estimated_months })} {lang === "es" ? cal.meta.estimated_note_es : cal.meta.estimated_note_en}
+              {format(d.estimatedIncluded, { n: fmt(kf.estimated_months) })} {lang === "es" ? cal.meta.estimated_note_es : cal.meta.estimated_note_en}
             </p>
           )}
         </div>
-        <div className="dash-stepper" role="group" aria-label={d.stepper.label} data-testid="month-stepper">
-          <button type="button" className="btn" onClick={() => step(-1)} disabled={at <= 0} aria-label={d.stepper.prev} data-testid="month-prev">
-            &lsaquo;
-          </button>
-          <output className="num" aria-live="polite" data-testid="month-current">
-            {state.month ?? "–"}
-          </output>
-          <button type="button" className="btn" onClick={() => step(1)} disabled={at < 0 || at >= keys.length - 1} aria-label={d.stepper.next} data-testid="month-next">
-            &rsaquo;
-          </button>
-          <span className="muted">{d.stepper.hint}</span>
-        </div>
         <div className="dash-grid">
-          <MonthlyChart cal={cal} source={source} />
-          <YearlyChart cal={cal} source={source} />
-          <SeasonChart cal={cal} stats={stats} source={source} pending={statsPending} />
-          <AnomalyChart cal={cal} stats={stats} source={source} pending={statsPending} />
+          <MonthlyChart cal={cal} source={line} earlyViirs={earlyViirs} />
+          <YearlyChart cal={cal} source={line} earlyViirs={earlyViirs} />
+          <SeasonChart cal={cal} stats={stats} source={line} pending={statsPending} />
+          <AnomalyChart cal={cal} stats={stats} source={line} pending={statsPending} />
         </div>
+        <p className="dash-source muted" data-testid="dashboard-source">
+          {source}
+        </p>
       </div>
     </LinkContext.Provider>
   );

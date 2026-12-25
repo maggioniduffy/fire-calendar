@@ -23,7 +23,16 @@ const dataRequests = (api: ApiMock) => api.requests.filter((r) => r.path === "/c
 const requested = (api: ApiMock, path: string) => () => api.to(path).length;
 
 async function mapPoint(page: Page, lon: number, lat: number): Promise<[number, number]> {
-  await page.waitForFunction(() => window.__firecal?.project(-64, -32) != null);
+  // The calendar strip appears with the data and resizes the map: a point projected before that misses the click.
+  await expect(page.getByTestId("calendar-grid")).toBeVisible();
+  await expect(page.getByTestId("map")).toHaveAttribute("data-cell-count", /\d+/);
+  // deck.gl picks the new size up on a later frame: wait until the projection holds still.
+  await page.waitForFunction(async () => {
+    const read = () => JSON.stringify(window.__firecal?.project(-64, -32) ?? null);
+    const before = read();
+    await new Promise((done) => setTimeout(done, 200));
+    return before !== "null" && before === read();
+  });
   const xy = await page.evaluate(([lo, la]) => window.__firecal!.project(lo, la), [lon, lat] as const);
   const box = (await page.getByTestId("map").boundingBox())!;
   return [box.x + xy![0], box.y + xy![1]];
@@ -45,8 +54,8 @@ test("default: Córdoba province, requested with the preset", async ({ page, api
   await expect.poll(requested(api, "/stats")).toBeGreaterThan(0);
   expect(lastBody(api, "/calendar")).toEqual({ preset: "cordoba", scale: "viirs_eq" });
   expect(lastBody(api, "/stats")).toEqual({ preset: "cordoba", scale: "viirs_eq" });
-  await expect(page.getByTestId("data-cells")).toHaveText("2200 celdas · 2005-01 – 2016-12");
-  await expect(page.getByTestId("data-status")).toContainText("SYNTHETIC");
+  await expect(page.getByTestId("data-cells")).toHaveText("2.200 celdas · 2005-01 – 2016-12");
+  await expect(page.getByTestId("data-status")).toContainText("NASA FIRMS, MODIS y VIIRS · 2005-01 a 2016-12");
 });
 
 test("coordinates and radius: validates inline, then requests a circle", async ({ page, api }) => {
@@ -92,7 +101,7 @@ test("coordinates and radius: validates inline, then requests a circle", async (
   await expect(page.getByTestId("area-name")).toHaveText("-31.42, -64.18 · 230 km");
   await expect.poll(() => dataRequests(api).filter((r) => "area" in r.body).length).toBe(2); // calendar + stats
   expect(lastBody(api, "/calendar").area).toEqual({ type: "circle", lat: -31.42, lon: -64.18, radius_km: 230 });
-  await expect(page.getByTestId("data-cells")).toHaveText("1573 celdas · 2005-01 – 2016-12");
+  await expect(page.getByTestId("data-cells")).toHaveText("1.573 celdas · 2005-01 – 2016-12");
 });
 
 test("draw: map clicks add vertices and Enter closes the polygon", async ({ page, api }) => {

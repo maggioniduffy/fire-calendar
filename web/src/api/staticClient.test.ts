@@ -219,3 +219,74 @@ describe("static client: detections", () => {
   });
 
 });
+
+describe("static client: missing files answered by an HTML fallback", () => {
+  const html = () => new Response("<!doctype html><title>app</title>", { headers: { "Content-Type": "text/html; charset=utf-8" } });
+
+  it("treats a text/html answer as a 404 for JSON and CSV, and does not cache it", async () => {
+    const f = vi.fn(async () => html());
+    const c = createStaticClient("https://data.test/v1", f as unknown as typeof fetch);
+    await expect(c.postCalendar({ region: "p-x" })).rejects.toMatchObject({ name: "ApiError", status: 404 });
+    await expect(c.postCalendar({ region: "p-x" })).rejects.toMatchObject({ status: 404 });
+    expect(f).toHaveBeenCalledTimes(2);
+    await expect(c.postExport({ region: "p-x", kind: "calendar" })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("still reads a response without a content-type", async () => {
+    const f = vi.fn(async () => new Response(new TextEncoder().encode('{"version":7}')));
+    const c = createStaticClient("https://data.test/v1", f as unknown as typeof fetch);
+    await expect(c.manifest()).resolves.toMatchObject({ version: 7 });
+  });
+});
+
+/** A ten-year layer with one detections tile per month (every month indexed unless `indexed` says otherwise). */
+function detectionsServer(indexed: (ym: string) => boolean = () => true, onTile?: () => void) {
+  const months = Array.from({ length: 120 }, (_, i) => ({ year: 2010 + Math.floor(i / 12), month: (i % 12) + 1 }));
+  const tiles = { live: 0, max: 0, started: 0 };
+  const f = vi.fn(async (url: string | URL | Request) => {
+    const path = String(url).replace("https://data.test/v1/", "");
+    const det = /^detections\/(\d{4}-\d{2})\/(.+)\.json$/.exec(path);
+    if (path === "manifest.json") return Response.json({ detections: { available: true, tile_deg: 1, note: "raw" } });
+    if (path === "calendar/p-x/viirs_eq.json")
+      return Response.json({ ...(files[path] as object), months: months.map((m) => row(m.year, m.month, 1)) });
+    // Own copy: an earlier test moves the shared area's bbox.
+    if (path === "areas.json") return Response.json({ areas: [{ id: "p-x", bbox: [-32, -31, -65, -64] }] });
+    if (path === "areas/p-x.json") return Response.json(files[path]);
+    if (!det || !indexed(det[1])) return new Response("nope", { status: 404 });
+    if (det[2] === "index") return Response.json({ month: det[1], tiles: { "-32_-65": 1 } });
+    tiles.started++;
+    onTile?.();
+    tiles.max = Math.max(tiles.max, ++tiles.live);
+    await new Promise((r) => setTimeout(r, 1));
+    tiles.live--;
+    return Response.json([[-31.44, -64.54, `${det[1]}-01`, "10:00", "modis", 1, "D", 80]]);
+  });
+  return { tiles, c: createStaticClient("https://data.test/v1", f as unknown as typeof fetch) };
+}
+const tenYears = { region: "p-x", start: "2010-01", end: "2019-12", bbox: [-31.5, -31.3, -64.6, -64.5] as [number, number, number, number] };
+
+describe("static client: detections availability and download limits", () => {
+  it("is a 404 when no selected month has a detections index, and answers from those that do", async () => {
+    const { c } = detectionsServer((ym) => ym === "2010-02");
+    await expect(c.getDetections({ ...tenYears, start: "2011-01", end: "2011-03" })).rejects.toMatchObject({ status: 404 });
+    const some = await c.getDetections({ ...tenYears, start: "2010-01", end: "2010-03" });
+    expect(some.total).toBe(1);
+    expect(some.points[0].acq_date).toBe("2010-02-01");
+  });
+
+  it("keeps at most 6 tile requests in flight", async () => {
+    const { c, tiles } = detectionsServer();
+    const r = await c.getDetections(tenYears);
+    expect(r.total).toBe(120);
+    expect(tiles.max).toBeLessThanOrEqual(6);
+    expect(tiles.max).toBeGreaterThan(1);
+  });
+
+  it("launches no more requests after the caller aborts", async () => {
+    const ctl = new AbortController();
+    const { c, tiles } = detectionsServer(undefined, () => ctl.abort());
+    await expect(c.getDetections(tenYears, ctl.signal)).rejects.toMatchObject({ name: "AbortError" });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(tiles.started).toBe(1);
+  });
+});

@@ -86,11 +86,17 @@ const ARG: BBox = [-56, -21, -74, -53];
 
 const cellKey = (lat: number, lon: number) => `${lat.toFixed(2)},${lon.toFixed(2)}`;
 
-async function mapBounded<T, U>(items: T[], limit: number, fn: (item: T) => Promise<U>): Promise<U[]> {
+/** `fn` over `items`, at most `limit` at a time; nothing new starts after an abort or a failure. */
+async function mapBounded<T, U>(items: T[], limit: number, fn: (item: T) => Promise<U>, signal?: AbortSignal): Promise<U[]> {
   const out = new Array<U>(items.length);
   let next = 0;
+  let failed = false;
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) { const i = next++; out[i] = await fn(items[i]); }
+    while (next < items.length && !failed) {
+      signal?.throwIfAborted();
+      const i = next++;
+      try { out[i] = await fn(items[i]); } catch (e) { failed = true; throw e; }
+    }
   }));
   return out;
 }
@@ -198,10 +204,13 @@ export function createStaticClient(base: string, fetchFn: typeof fetch = (...a) 
   const raw = async (path: string, signal?: AbortSignal): Promise<Response> => {
     const res = await fetchFn(`${root}/${path}`, { signal });
     if (!res.ok) throw new ApiError(res.status, `${path}`);
+    // Static hosts may answer a missing file with index.html and status 200; no data file is HTML.
+    if (res.headers.get("Content-Type")?.startsWith("text/html")) throw new ApiError(404, path);
     return res;
   };
   /** JSON by URL, cached in memory; failures are not cached. */
   const json = <T>(path: string, signal?: AbortSignal): Promise<T> => {
+    if (signal?.aborted) return Promise.reject(signal.reason);
     let p = cache.get(path) as Promise<T> | undefined;
     if (!p) {
       // The shared request is not tied to one caller's signal (a cancelled caller must not poison the cache).
@@ -213,7 +222,6 @@ export function createStaticClient(base: string, fetchFn: typeof fetch = (...a) 
       ? Promise.race([
           p,
           new Promise<never>((_, rej) => {
-            if (signal.aborted) rej(signal.reason);
             signal.addEventListener("abort", () => rej(signal.reason), { once: true });
           }),
         ])
@@ -274,7 +282,7 @@ export function createStaticClient(base: string, fetchFn: typeof fetch = (...a) 
       const files = await mapBounded(selected, 6, async (ym) => {
         try { return await json<CellsFile>(`cells/${scale}/${ym}.json`, signal); }
         catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
-      });
+      }, signal);
       const inside = new Set(detail.cells.map(([la, lo]) => cellKey(la, lo)));
       const win = req.bbox ? clipWindow(req.bbox, meta.bbox) : null;
       const sums = new Map<string, MapCell>();
@@ -312,22 +320,23 @@ export function createStaticClient(base: string, fetchFn: typeof fetch = (...a) 
       const win = clipWindow(req.bbox, area.bbox);
       const tileDeg = manifest.detections.tile_deg || 1;
       const inArea = new Set(detail.cells.map(([la, lo]) => cellKey(la, lo)));
+      const indexes = await mapBounded(months, 6, async (ym) => {
+        try { return await json<DetectionIndex>(`detections/${ym}/index.json`, signal); }
+        catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
+      }, signal);
+      if (indexes.every((index) => !index)) throw new ApiError(404, "no raw detections for the selected period");
       const rows: DetectionRow[] = [];
       if (win) {
-        const indexes = await mapBounded(months, 6, async (ym) => {
-          try { return await json<DetectionIndex>(`detections/${ym}/index.json`, signal); }
-          catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
-        });
-        const jobs: Promise<DetectionRow[]>[] = [];
+        const paths: string[] = [];
         indexes.forEach((index, mi) => {
           if (!index) return;
           for (const key of Object.keys(index.tiles)) {
             const [la, lo] = key.split("_").map(Number);
             if (la > win[1] || la + tileDeg < win[0] || lo > win[3] || lo + tileDeg < win[2]) continue;
-            jobs.push(json<DetectionRow[]>(`detections/${months[mi]}/${key}.json`, signal));
+            paths.push(`detections/${months[mi]}/${key}.json`);
           }
         });
-        const batches = await mapBounded(jobs, 6, (p) => p);
+        const batches = await mapBounded(paths, 6, (path) => json<DetectionRow[]>(path, signal), signal);
         for (const batch of batches) for (const row of batch) {
           const [lat, lon, date] = row;
           const ym = date.slice(0, 7);

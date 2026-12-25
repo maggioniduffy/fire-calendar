@@ -28,7 +28,7 @@ test("default area is the manifest's province, read from /data and never from /a
   await expect(page.getByTestId("area-name")).toHaveText("Córdoba (SYNTHETIC)");
   await expect(page.getByTestId("area-province")).toHaveValue(PROVINCE);
   await expect(page.getByTestId("area-department")).toHaveValue("");
-  await expect(cells(page)).toContainText("2000 celdas");
+  await expect(cells(page)).toContainText("2.000 celdas");
   expect(requests).toContain(`/data/calendar/${PROVINCE}/viirs_eq.json`);
   expect(requests.filter((p) => p.startsWith("/api/"))).toEqual([]);
   // Custom areas are replaced by a note; boundary attribution comes from the manifest.
@@ -43,24 +43,24 @@ test("the department select changes the calendar and goes back to the whole prov
   const requests = await open(page);
   await page.getByTestId("area-department").selectOption(NORTE);
   await expect(page.getByTestId("area-name")).toHaveText("Norte (SYNTHETIC)");
-  await expect(cells(page)).toContainText("1000 celdas");
+  await expect(cells(page)).toContainText("1.000 celdas");
   expect(requests).toContain(`/data/calendar/${NORTE}/viirs_eq.json`);
   await page.getByTestId("area-department").selectOption("");
   await expect(page.getByTestId("area-name")).toHaveText("Córdoba (SYNTHETIC)");
-  await expect(cells(page)).toContainText("2000 celdas");
+  await expect(cells(page)).toContainText("2.000 celdas");
 });
 
 test("my location picks the province that contains the point; outside keeps the area", async ({ page, context }) => {
   await context.grantPermissions(["geolocation"]);
   await open(page);
   await page.getByTestId("area-department").selectOption(NORTE);
-  await expect(cells(page)).toContainText("1000 celdas");
+  await expect(cells(page)).toContainText("1.000 celdas");
 
   await context.setGeolocation({ latitude: -31.4, longitude: -64.2 });
   await page.getByTestId("area-location").click();
   await expect(page.getByTestId("area-province")).toHaveValue(PROVINCE);
   await expect(page.getByTestId("area-department")).toHaveValue("");
-  await expect(cells(page)).toContainText("2000 celdas");
+  await expect(cells(page)).toContainText("2.000 celdas");
 
   // The app accepts a cached position for a minute: reload so the new one is read.
   await context.setGeolocation({ latitude: 48.85, longitude: 2.35 });
@@ -136,4 +136,14 @@ test("left panel (selects and note) has no horizontal crop at the minimum width,
     expect(await noOverflow()).toBe(true);
   }
   await expect(page.getByTestId("area-province")).toBeVisible();
+});
+
+test("U4: the area selects are 44 px controls", async ({ page }) => {
+  await open(page);
+  for (const id of ["area-province", "area-department"]) {
+    const select = page.getByTestId(id);
+    expect((await select.boundingBox())!.height).toBe(44);
+    await expect(select).toHaveCSS("appearance", "none");
+    await expect(select).toHaveCSS("border-radius", "8px");
+  }
 });

@@ -154,6 +154,9 @@ export async function setPreference(page: Page, id: `theme-${"light" | "dark"}` 
   await page.getByTestId("settings-button").click();
   await page.getByTestId(id).click();
   await page.getByRole("button", { name: /cerrar ajustes|close settings/i }).click();
+  // The dialog's `close` event is queued: its handler moves focus to the gear, then unmounts the dialog. Returning
+  // earlier lets that focus() land on top of the caller's next one.
+  await expect(page.locator("dialog")).toHaveCount(0);
 }
 
 /** `test` with an auto `api` fixture: fails the test when the app asked for something without a fixture. */

@@ -7,7 +7,7 @@ Status: active · Depends on: 4 · Refs: `docs/architecture.md` (Static publishi
 | ID | Task | Agent | Done when |
 |---|---|---|---|
 | SA7.1 | README in English: problem, harmonization method with its error table, sources and licenses, how to run | Sonnet | Reviewed by Opus. Done ✅ (2026-11-15; error tables copied from `reports/02/baselines.md`; FIRMS/CPC terms and CARTO attribution text marked unverified; no code license yet) |
-| SA7.2 | Deployed demo: static web + JSON precomputed per province and department on Cloudflare Pages (R2 dropped: one Pages project serves web and data) | Sonnet | Public URL responds and shows Córdoba. Built and tested locally; deploy pending (`deploy-demo` workflow) |
+| SA7.2 | Deployed demo: static web + JSON precomputed per province and department on Cloudflare Pages (R2 dropped: one Pages project serves web and data) | Sonnet | Public URL responds and shows Córdoba. Live at https://fire-calendar.pages.dev/ (manual `deploy-demo` workflow) ✅ |
 | SA7.3 | Slides (7, Space Apps demo limit) and submission form text | user, with Opus draft | Draft deck done (Slides artifact, export to PDF); form text in `docs/submission.md`. Public demo link pending (user uploads the PDF) |
 | SA7.4 | (deferred) Project page on the Space Apps site: not competing | user | — |
 
@@ -31,10 +31,10 @@ under `VITE_DATA_URL`; without it the app keeps using `/api` exactly as today.
   - `static/export/{id}/{scale}.csv`: the calendar CSV (`kind=calendar`); cells and detections CSV are local only.
 - **Web, static mode** (`VITE_DATA_URL` set): area picker = province select + department select; circle, radius
   and polygon drawing hidden with a note (ES/EN) that custom areas need the local app; "Use my location" picks the
-  province that contains the point (no point leaves the browser); raw detections are not requested. Default area:
+  province that contains the point (no point leaves the browser); raw detections come from 5° tiles per month (since SA4.13). Default area:
   Córdoba province (official boundary, replacing the approximate preset in static mode only).
-- **Hosting.** Cloudflare R2 public bucket (or another static host) for data, and the built `web/dist` on a static
-  host. Credentials come from the environment (`R2_*`), never from the repo. Nothing is published before the user
+- **Hosting.** One Cloudflare Pages project serves both the data and the built `web/dist` (R2 was dropped).
+  Credentials come from the environment (`CLOUDFLARE_*`), never from the repo. Nothing is published before the user
   approves; the export and the static build are tested locally first (served from disk with a static server, e2e
   against it).
 

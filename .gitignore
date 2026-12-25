@@ -9,7 +9,7 @@ web/test-results/
 web/playwright-report/
 reports/**/*.log
 
-# Local secrets (FIRMS_MAP_KEY, R2 keys); .env.example stays tracked
+# Local secrets (FIRMS_MAP_KEY, other tokens); .env.example stays tracked
 .env
 .env.*
 !.env.example

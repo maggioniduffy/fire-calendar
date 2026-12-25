@@ -8,7 +8,6 @@ from typing import Literal
 
 import pandas as pd
 import pyarrow.dataset as ds
-import pyarrow.parquet as pq
 
 from firecal import paths
 from firecal.stages.calendar.area import bbox, contains
@@ -21,7 +20,9 @@ from firecal.stages.calendar.service import (
     resolve,
 )
 from firecal.stages.calendar.store import SeriesStore
-from firecal.stages.grid.filters import FilterConfig, apply_filters
+from firecal.stages.grid.filters import FilterConfig
+from firecal.stages.grid.grid import best_levels, choose_levels, filter_levels, level_files, read_year
+from firecal.stages.grid.nrt_mask import load_nrt_mask
 
 Kind = Literal["calendar", "cells", "detections"]
 
@@ -35,13 +36,21 @@ DETECTION_COLUMNS = [
     "acq_datetime", "acq_date", "sensor", "satellite", "product", "daynight", "latitude", "longitude",
     "confidence_pct", "confidence_class", "frp", "type", "version",
 ]  # fmt: skip
-DETECTIONS_SOURCE = "NASA FIRMS (MODIS, VIIRS S-NPP, VIIRS NOAA-20); phase-1 filters applied"
+# NOAA-21 is left out of raw detections: the series only uses it as a whole-month fallback, so drawing its
+# points next to NOAA-20 and S-NPP would inflate the map.
+HIDDEN_PRODUCTS = ("viirs-jpss2",)
+FIRMS_SOURCE = (
+    "NASA FIRMS (MODIS, VIIRS S-NPP, VIIRS NOAA-20); recent months may be near real time (provisional)"
+)
+DETECTIONS_SOURCE = f"{FIRMS_SOURCE}; phase-1 filters applied"
 DETECTIONS_NOTE = (
     "Raw detections exist only where the sensor observed. Months where the requested scale is "
     "estimated (e.g. VIIRS-eq before 2012) have no raw points: use kind=cells to get their counts "
     "per cell. Points are selected by their own location, cells by their center, so totals can "
     "differ slightly at the area edge; the series counts S-NPP only as viirs_reported, while raw "
-    "VIIRS rows include NOAA-20."
+    "VIIRS rows include NOAA-20. Recent months may be near real time (provisional): those rows have no "
+    "fire type, so a static-source mask replaces the type filter. A satellite with only part of a month "
+    "shows its points although the series leaves that satellite out of that month. NOAA-21 is not shown."
 )
 
 
@@ -79,9 +88,29 @@ def provenance(store: SeriesStore, kind: str) -> dict[str, str]:
     }
 
 
-def _detections(r: Resolved, detections_dir: Path | None, months: list[int] | None = None) -> pd.DataFrame:
+def detection_levels(root: Path) -> dict[int, list[tuple[str, Path]]]:
+    """Shown detection files per year with their level (country files and area API files)."""
+    if not root.is_dir():
+        return {}
+    shown = {
+        year: [(lv, f) for lv, f in files if not {f"product={p}" for p in HIDDEN_PRODUCTS} & set(f.parts)]
+        for year, files in level_files(root).items()
+    }
+    return {year: files for year, files in shown.items() if files}
+
+
+def _detections(
+    r: Resolved,
+    detections_dir: Path | None,
+    months: list[int] | None = None,
+    mask_dir: Path | None = None,
+) -> pd.DataFrame:
+    """The raw rows the grid counts inside `r`: one level per satellite x month, filtered by level.
+
+    The NRT mask is read from `mask_dir`, by default the parent of the detections directory.
+    """
     root = Path(detections_dir) if detections_dir is not None else default_detections_dir()
-    files = sorted(root.glob("product=*/year=*/part-0.parquet")) if root.is_dir() else []
+    files = detection_levels(root)
     if not files:
         raise DetectionsUnavailableError(f"raw detections not available: {root}")
     la0, la1, lo0, lo1 = bbox(r.area)
@@ -92,19 +121,28 @@ def _detections(r: Resolved, detections_dir: Path | None, months: list[int] | No
         & (ds.field("longitude") >= lo0) & (ds.field("longitude") <= lo1)
         & (ds.field("acq_date") >= d0) & (ds.field("acq_date") <= d1)
     )  # fmt: skip
+    nrt_mask = load_nrt_mask(Path(mask_dir) if mask_dir is not None else root.parent)
     parts = []
-    for f in files:
-        year = int(f.parent.name.split("=")[1])
-        if r.start[0] <= year <= r.end[0]:
-            parts.append(pq.read_table(f, filters=flt).to_pandas())
-    parts = [p for p in parts if len(p)]
+    for year, year_files in sorted(files.items()):
+        if not r.start[0] <= year <= r.end[0]:
+            continue
+        df = read_year(year_files, filters=flt)
+        if df.empty:
+            continue
+        if len({lv for lv, _ in year_files}) > 1:
+            # The level is chosen from the national rows: an area without SP rows in a month that has them
+            # elsewhere must not fall back to NRT.
+            national = read_year(year_files, columns=["satellite", "acq_date"])
+            df = choose_levels(df, best_levels(national))
+        if months is not None:
+            df = df[pd.to_datetime(df["acq_date"]).dt.month.isin(months)]
+        df = df[contains(r.area, df["latitude"].to_numpy(), df["longitude"].to_numpy())]
+        df = filter_levels(df, FilterConfig(), nrt_mask)
+        if len(df):
+            parts.append(df)
     if not parts:
         return pd.DataFrame(columns=DETECTION_COLUMNS)
     df = pd.concat(parts, ignore_index=True)
-    if months is not None:
-        df = df[pd.to_datetime(df["acq_date"]).dt.month.isin(months)]
-    df = df[contains(r.area, df["latitude"].to_numpy(), df["longitude"].to_numpy())]
-    df, _ = apply_filters(df, FilterConfig())
     return df.sort_values(["acq_datetime", "sensor", "latitude", "longitude"])[DETECTION_COLUMNS]
 
 

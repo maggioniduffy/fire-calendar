@@ -83,25 +83,55 @@ def level_files(detections: Path) -> dict[int, list[tuple[str, Path]]]:
     return by_year
 
 
-def read_year(files: list[tuple[str, Path]], columns: list[str] | None = None) -> pd.DataFrame:
-    """All files of a year in one frame with a `level` column."""
+def read_year(files: list[tuple[str, Path]], columns: list[str] | None = None, filters=None) -> pd.DataFrame:
+    """All files of a year in one frame with a `level` column; `filters` is pushed down to parquet."""
     frames = []
     for level, f in files:
-        d = pq.read_table(f, columns=columns).to_pandas()
+        d = pq.read_table(f, columns=columns, filters=filters).to_pandas()
         d["level"] = level
         frames.append(d)
     return pd.concat(frames, ignore_index=True)
 
 
-def choose_levels(df: pd.DataFrame) -> pd.DataFrame:
-    """Keep, per satellite x calendar month, only the rows of the best level present (LEVELS order)."""
-    if df.empty:
-        return df
+def _level_keys(df: pd.DataFrame) -> pd.DataFrame:
     rank = df["level"].map({lv: i for i, lv in enumerate(LEVELS)}).to_numpy()
     month = pd.to_datetime(df["acq_date"]).dt.month.to_numpy()
-    key = pd.DataFrame({"s": df["satellite"].to_numpy(), "m": month, "r": rank})
-    best = key.groupby(["s", "m"])["r"].transform("min").to_numpy()
-    return df[rank == best]
+    return pd.DataFrame({"s": df["satellite"].to_numpy(), "m": month, "r": rank})
+
+
+def best_levels(df: pd.DataFrame) -> pd.Series:
+    """Rank of the best level per (satellite, calendar month) in one year of rows."""
+    return _level_keys(df).groupby(["s", "m"])["r"].min()
+
+
+def choose_levels(df: pd.DataFrame, best: pd.Series | None = None) -> pd.DataFrame:
+    """Keep, per satellite x calendar month, only the rows of the best level present (LEVELS order).
+
+    `best` (from `best_levels`) makes the choice over a wider set of rows than `df`, for callers that read
+    only part of the year's rows (e.g. one area): the choice is national, not per area.
+    """
+    if df.empty:
+        return df
+    key = _level_keys(df)
+    if best is None:
+        chosen = key.groupby(["s", "m"])["r"].transform("min").to_numpy()
+    else:
+        chosen = best.reindex(pd.MultiIndex.from_frame(key[["s", "m"]])).to_numpy()
+    return df[key["r"].to_numpy() == chosen]
+
+
+def filter_levels(df: pd.DataFrame, cfg: FilterConfig, nrt_mask) -> pd.DataFrame:
+    """Phase-1 filters by level: SP rows get all of them; NRT rows the confidence ones and the NRT mask.
+
+    Without a mask (`nrt_mask` None, or a sensor family not accepted) NRT rows are left out.
+    """
+    is_nrt = (df["level"] == "nrt").to_numpy()
+    kept = apply_filters(df[~is_nrt], cfg)[0]
+    nrt = df[is_nrt]
+    if len(nrt):
+        nrt = apply_filters(nrt, cfg, skip_type=True)[0]
+        nrt = nrt_mask.apply(nrt) if nrt_mask is not None else nrt.iloc[0:0]
+    return pd.concat([kept, nrt], ignore_index=True)
 
 
 def build_grid(
@@ -126,15 +156,9 @@ def build_grid(
     written = []
     for year, files in sorted(level_files(detections).items()):
         df = choose_levels(read_year(files))
-        is_nrt = (df["level"] == "nrt").to_numpy()
-        kept = apply_filters(df[~is_nrt], cfg)[0]
-        nrt = df[is_nrt]
-        if len(nrt):
-            nrt = apply_filters(nrt, cfg, skip_type=True)[0]
-            nrt = nrt_mask.apply(nrt) if nrt_mask is not None else nrt.iloc[0:0]
-            if nrt_mask is None:
-                log.warning("year %s: NRT rows left out of the grid (no NRT mask file)", year)
-        counts = grid_counts(pd.concat([kept, nrt], ignore_index=True), res)
+        if nrt_mask is None and (df["level"] == "nrt").any():
+            log.warning("year %s: NRT rows left out of the grid (no NRT mask file)", year)
+        counts = grid_counts(filter_levels(df, cfg, nrt_mask), res)
         dest = out / f"year={year}" / "part-0.parquet"
         dest.parent.mkdir(parents=True, exist_ok=True)
         tmp = dest.with_suffix(".tmp")
