@@ -254,6 +254,21 @@ def area_bands_cmd(
         raise typer.Exit(1)
 
 
+@harmonize_app.command("area-bands-freeze")
+def area_bands_freeze_cmd(
+    version: Annotated[str, typer.Option(help="Frozen calibration the bands belong to.")] = "sf-2026.11.2",
+) -> None:
+    """SA8.3b: fit the department bounds once and freeze them, with per-area coverage, next to the
+    calibration. An existing file is never overwritten."""
+    from firecal.stages.harmonize.area_bands_freeze import run_freeze
+
+    t0 = time.time()
+    path = run_freeze(version, log=typer.echo)
+    peak_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+    typer.echo(str(path))
+    typer.echo(f"runtime {time.time() - t0:.1f} s, peak RSS {peak_mb:.0f} MB")
+
+
 @harmonize_app.command("continuity")
 def continuity_cmd(
     out: Annotated[Path, typer.Option(help="Markdown report path.")] = REPO_ROOT

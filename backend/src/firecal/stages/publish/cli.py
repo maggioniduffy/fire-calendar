@@ -7,6 +7,7 @@ import typer
 
 from firecal import paths
 from firecal.io import enso as enso_io
+from firecal.stages.calendar.validated import load_area_bands
 from firecal.stages.publish import boundaries as bnd
 from firecal.stages.publish.areas import build_areas
 from firecal.stages.publish.check import run_check
@@ -57,11 +58,13 @@ def export_cmd(
     info = bnd.read_manifest(root)
     built = build_areas(root / info["levels"]["ADM1"]["file"], root / info["levels"]["ADM2"]["file"])
     store = PreloadedStore()
-    store.manifest  # noqa: B018  (fail early when the harmonized layer is not built)
+    version = store.manifest.calibration_version  # fails early when the harmonized layer is not built
+    if load_area_bands(version) is None:
+        typer.echo(f"no frozen area bands for {version}: every area band is exported as unverified")
     enso_path = enso_io.default_path()
     enso = enso_io.read_enso(enso_path) if enso_path.exists() else None
     rain = None
-    if (rain_table.default_dir() / rain_table.INDEX).exists():
+    if rain_table.read_index(rain_table.default_dir()):  # an empty table is no table
         rain = rain_table.load()
     else:
         typer.echo("rain table not built (`firecal rain build`): no rain files in this export")
