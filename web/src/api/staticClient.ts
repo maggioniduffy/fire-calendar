@@ -1,6 +1,7 @@
 // Static data mode (SA7.2): the same calls as client.ts answered from precomputed JSON under `VITE_DATA_URL`.
 // Layout and payloads: plan/07-submission.md, "SA7.2 contract (v1)".
 import { ApiError } from "./errors";
+import { inOutline, MAX_CSV_MONTHS, type DetectionRow, type Hotspots } from "./hotspots";
 import type {
   AnomalyPayload,
   ApiScale,
@@ -65,7 +66,6 @@ interface CellsFile {
   scale: ApiScale;
   cells: [number, number, number, number | boolean][];
 }
-type DetectionRow = [number, number, string, string, string, number | null, string | null, number | null];
 interface DetectionIndex { month: string; tiles: Record<string, number> }
 const MAX_DETECTIONS = 5000; // backend/src/firecal/stages/calendar/cells.py
 const rint = (value: number) => {
@@ -115,6 +115,14 @@ function selectMonths(req: CellsRequest, calendar: CalendarPayload): string[] {
       });
   if (!selected.length) throw new ApiError(422, "requested period is outside the layer period");
   return selected;
+}
+
+/** The map period is longer than one hot-spot CSV covers. */
+export class TooManyMonthsError extends Error {
+  constructor(readonly months: number) {
+    super(`${months} months selected`);
+    this.name = "TooManyMonthsError";
+  }
 }
 
 /** The view window clipped to the area bbox and the data domain; null when they do not overlap (cells.py `_window`). */
@@ -194,6 +202,8 @@ export interface StaticClient {
   postExport(req: ExportRequest, signal?: AbortSignal): Promise<Response>;
   getCells(req: CellsRequest, signal?: AbortSignal): Promise<CellsPayload>;
   getDetections(req: CellsRequest & { bbox: BBox }, signal?: AbortSignal): Promise<DetectionsPayload>;
+  /** Every raw detection inside the area outline for the map period; aborting `signal` cancels the requests. */
+  getHotspots(req: CellsRequest, signal: AbortSignal, onProgress?: (done: number, total: number) => void): Promise<Hotspots>;
 }
 
 /** `base`: data root URL (no trailing slash needed). `fetchFn` is injectable for tests. */
@@ -239,7 +249,68 @@ export function createStaticClient(base: string, fetchFn: typeof fetch = (...a) 
     return found;
   };
 
+  /** Not cached (tiles are large) and tied to the caller's signal, so cancelling stops the transfer. */
+  const fresh = async <T>(path: string, signal: AbortSignal): Promise<T> => (await raw(path, signal)).json() as Promise<T>;
+
   return {
+    async getHotspots(req, signal, onProgress) {
+      const manifest = await json<Manifest>("manifest.json", signal);
+      if (!manifest.detections?.available) throw new ApiError(404, "raw detections are not published");
+      const id = regionId(req);
+      const scale = scaleOf(req);
+      const [calendar, detail, area] = await Promise.all([
+        json<CalendarPayload>(`calendar/${id}/${scale}.json`, signal),
+        json<RegionDetail>(`areas/${id}.json`, signal), info(id, signal),
+      ]);
+      const months = selectMonths(req, calendar);
+      if (months.length > MAX_CSV_MONTHS) throw new TooManyMonthsError(months.length);
+      // One failure stops the other transfers too.
+      const own = new AbortController();
+      const both = AbortSignal.any([signal, own.signal]);
+      let done = 0;
+      let total = months.length;
+      const step = <T>(value: T): T => {
+        onProgress?.(++done, total);
+        return value;
+      };
+      try {
+        const indexes = await mapBounded(months, 6, async (ym) => {
+          try { return step(await fresh<DetectionIndex>(`detections/${ym}/index.json`, both)); }
+          catch (e) { if (e instanceof ApiError && e.status === 404) return step(null); throw e; }
+        }, both);
+        const tileDeg = manifest.detections.tile_deg || 1;
+        const [latMin, latMax, lonMin, lonMax] = area.bbox;
+        const tiles = indexes.flatMap((index, i) =>
+          Object.keys(index?.tiles ?? {}).filter((key) => {
+            const [la, lo] = key.split("_").map(Number);
+            return la <= latMax && la + tileDeg >= latMin && lo <= lonMax && lo + tileDeg >= lonMin;
+          }).map((key) => ({ month: months[i], path: `detections/${months[i]}/${key}.json` })));
+        total += tiles.length;
+        onProgress?.(done, total);
+        const inCells = new Set(detail.cells.map(([la, lo]) => cellKey(la, lo)));
+        const batches = await mapBounded(tiles, 6, async ({ month, path }) => {
+          const rows = step(await fresh<DetectionRow[]>(path, both));
+          // Clipped per tile, so the points outside the area are not kept in memory.
+          return rows.filter(([lat, lon]) => inOutline(lon, lat, detail.outline)).map((row) => ({
+            row, month,
+            inSeriesCells: inCells.has(cellKey(cellCenter(row[0], -90), cellCenter(row[1], -180))),
+          }));
+        }, both);
+        signal.throwIfAborted();
+        const points = batches.flat().sort((a, b) =>
+          a.row[2].localeCompare(b.row[2]) || a.row[3].localeCompare(b.row[3]) || a.row[4].localeCompare(b.row[4]) ||
+          a.row[0] - b.row[0] || a.row[1] - b.row[1]);
+        const status = months.map((month) => {
+          const found = calendar.months.find((r) => r.year === Number(month.slice(0, 4)) && r.month === Number(month.slice(5)));
+          return { month, level: found?.source_levels || found?.source_level || "", provisional: found?.provisional ?? null };
+        });
+        return { points, months: status, missing: months.filter((_, i) => !indexes[i]) };
+      } catch (e) {
+        own.abort();
+        signal.throwIfAborted();
+        throw e;
+      }
+    },
     manifest: (signal) => json<Manifest>("manifest.json", signal),
     areas: async (signal) => (await json<{ areas: RegionInfo[] }>("areas.json", signal)).areas,
     region: (id, signal) => json<RegionDetail>(`areas/${id}.json`, signal),

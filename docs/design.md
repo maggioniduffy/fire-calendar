@@ -70,6 +70,19 @@ row of the center card. No section navigation.
   active months and a 5 px `--accent` playhead. Play advances month by month through the map and the inspector.
   El Niño / La Niña / Neutral legend.
 
+### Downloads and shareable card
+
+- Downloads close the inspector. In the published version the hot-spot CSV is built in the browser from the 5° tiles
+  (at most 36 months, 6 requests at a time, progress bar and a "Cancelar" button); after it, one line says why the
+  number of rows is not the map total, and another names the months with no raw detections.
+- "Tarjeta (PNG)" opens a dialog with the preview, "Descargar PNG" and, only where the browser can share files,
+  "Compartir".
+- The card is 1200 × 630 on `--surface`: project, area (with its province for a department) and month across the top;
+  the figure with its "estimado" / "provisorio" chips on `--raised` and the median comparison on the left; the year ×
+  month heatmap (calendar ramp, chosen month outlined in `--accent` with `--casing`) on the right; notes, source,
+  period and author at the bottom. No warning colors or icons: it must not read as an alert. Custom areas are named
+  "Área personalizada", so no coordinates or location are written.
+
 ### Dashboard tab
 
 The center card has two tabs, **Map** and **Dashboard** (decided 2026-11-15; the original wireframe had none). The

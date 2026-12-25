@@ -16,7 +16,7 @@ reviews and verifies; Sonnet builds and tests; Haiku does long runs, research an
 | SA8.5 | Drought and rainfall per area | Haiku researches the source | Source, license and access verified before any code |
 | SA8.6 | Compare areas, trends and province ranking | Sonnet | e2e; trend method fixed here first |
 | SA8.7 | Burned area (MCD64A1) next to the hot spots | Haiku runs, Sonnet codes | e2e; source and period shown |
-| SA8.8 | Hot-spot CSV and shareable card in the published version | Sonnet | e2e in static mode |
+| SA8.8 | Hot-spot CSV and shareable card in the published version | Sonnet | e2e in static mode — **done 2026-12-25** |
 
 ## SA8.2 design
 
@@ -138,3 +138,37 @@ The published department band covers 34–48 % instead of 80 %, so "unverified" 
   band is probably too narrow.
 - The site says that coverage on 2012–2025 does not prove coverage on 2000–2011.
 - `band_method` and `verified` are already in the payload: no manifest version change.
+
+## SA8.6 design (fixed 2026-12-25, before any trend was computed)
+
+**Compare areas.** Up to 3 areas (provinces or departments) in the Dashboard: monthly series and annual totals on the
+same scale, as hot spots or as hot spots per 1,000 km². Each area keeps its estimated and provisional marks. The
+selection goes in the URL. No area is said to be "worse": counts depend on size, land cover and farming use.
+
+**Province ranking.** Table of the 24 provinces for the month or year in view: hot spots, per 1,000 km², ratio to its
+own median. Sortable; default order per 1,000 km².
+
+**Trends.** Provinces and Argentina only; a department has too few hot spots for a yearly test.
+
+- Data: annual totals. Primary series: observed MODIS Terra+Aqua, 2003–2022 (both satellites, one instrument, before
+  the orbital drift). Check: VIIRS-eq, 2003–2025. The current year is never included.
+- Size: Theil–Sen slope, as % of the median per decade, with a 95 % interval from a moving-block bootstrap (blocks of 3
+  years, 2,000 draws, fixed seed).
+- Test: two-sided Mann–Kendall, its variance inflated by the lag-1 autocorrelation of the detrended ranks when that is
+  positive. Benjamini–Hochberg at 5 % over the 25 areas.
+- Verdict: "increase" or "decrease" only if the primary series passes the adjusted test and the check has the same
+  sign; if the sign differs, "inconclusive"; otherwise "no trend detected", which is not "no change".
+- Power: simulated with the same length and spread, so the report says which change per decade 20 years could detect.
+- Report `reports/08/SA8.6.md`. The site shows trends only after its review.
+
+## SA8.7 design (fixed 2026-12-25)
+
+- Source: MCD64A1 v6.1 monthly burned area, 500 m, 2000-11 to 2026-10, already aggregated to 0.1°. The default
+  `--end` of the command, stale at 2025-12, becomes the newest complete month.
+- Output: `burned/{id}.json` per province and department, monthly km² and the share of unmapped pixels; additive in
+  the manifest. A month above 10 % unmapped is flagged; above 50 % it has no value. A month not published yet is "no
+  data", never 0.
+- UI: one inspector row (km² of the month and its median) and one Dashboard chart under the hot spots, on its own
+  axis, never overlaid or summed.
+- Text: burned area and hot spots measure different things; MCD64A1 misses small fires; it uses active fires as an
+  input, so the two are not independent evidence.

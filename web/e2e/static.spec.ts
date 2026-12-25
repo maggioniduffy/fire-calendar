@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { setPreference } from "./api";
 
 /**
@@ -146,4 +147,82 @@ test("U4: the area selects are 44 px controls", async ({ page }) => {
     await expect(select).toHaveCSS("appearance", "none");
     await expect(select).toHaveCSS("border-radius", "8px");
   }
+});
+
+/** The committed fixtures publish no detections, so these tests declare and serve them by route (SYNTHETIC points). */
+async function publishDetections(page: Page, delayMs = 0) {
+  await page.route("**/data/manifest.json", async (route) => {
+    const manifest = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...manifest, detections: { ...manifest.detections, available: true } } });
+  });
+  await page.route("**/data/detections/**", async (route) => {
+    const [, month, file] = /detections\/([^/]+)\/(.+)\.json/.exec(route.request().url())!;
+    if (month === "2014-11") return route.fulfill({ status: 404, body: "" });
+    if (file === "index") return route.fulfill({ json: { month, tile_deg: 5, tiles: { "-35_-65": 2 } } });
+    if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+    await route.fulfill({
+      json: [
+        [-31.45, -64.45, `${month}-03`, "1705", "viirs", 4.5, "D", "nominal"],
+        [-20.0, -64.45, `${month}-03`, "1705", "viirs", 4.5, "D", "nominal"],
+      ],
+    });
+  });
+}
+
+test("hot-spot CSV is built from the tiles, clipped to the outline, with the missing months named", async ({ page }) => {
+  await publishDetections(page);
+  await page.goto("/?range=2014-10..2014-12");
+  await expect(page.getByTestId("data-status")).toHaveAttribute("data-state", "ready");
+  await expect(page.getByTestId("download-static-note")).toHaveCount(0);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("download-detections").click()]);
+  expect(download.suggestedFilename()).toBe(`firecal_detections_${PROVINCE}_2014-10_2014-12.csv`);
+  const lines = readFileSync((await download.path())!, "utf8").trim().split("\n");
+  expect(lines[0]).toContain("record_type,acq_datetime,acq_date,sensor");
+  expect(lines.filter((l) => l.startsWith("detection,")).length).toBe(2);
+  expect(lines.filter((l) => l.startsWith("month_without_raw_detections,,2014-11,")).length).toBe(1);
+  expect(lines.join()).not.toContain(",-20,");
+  await expect(page.getByTestId("hotspots-summary")).toContainText("Detecciones crudas en el archivo: 2");
+  await expect(page.getByTestId("hotspots-missing")).toContainText("2014-11");
+});
+
+test("hot-spot CSV: progress, then cancel stops it with no file", async ({ page }) => {
+  await publishDetections(page, 3000);
+  await open(page);
+  let downloaded = false;
+  page.on("download", () => (downloaded = true));
+  const aborted: string[] = [];
+  page.on("requestfailed", (r) => aborted.push(r.url()));
+  await page.getByTestId("download-detections").click();
+  await expect(page.getByTestId("download-progress")).toContainText("1 de 2 archivos");
+  await page.getByTestId("download-cancel").click();
+  await expect(page.getByTestId("hotspots-cancelled")).toHaveText("Descarga cancelada.");
+  await expect.poll(() => aborted.filter((u) => u.includes("/detections/")).length).toBe(1);
+  await expect(page.getByTestId("download-detections")).toBeEnabled();
+  expect(downloaded).toBe(false);
+});
+
+test("hot-spot CSV: more than 36 months asks for a shorter period; phone width and axe hold", async ({ page }) => {
+  await publishDetections(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?range=2011-01..2014-12");
+  await expect(page.getByTestId("data-status")).toHaveAttribute("data-state", "ready");
+  await page.getByTestId("download-detections").click();
+  await expect(page.getByTestId("hotspots-too-many")).toContainText("hasta 36 meses");
+  await setPreference(page, "lang-en");
+  await expect(page.getByTestId("hotspots-too-many")).toContainText("up to 36 months");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(r.violations.map((v) => v.id)).toEqual([]);
+});
+
+test("card in static mode names the province and flags the provisional month", async ({ page }) => {
+  await open(page);
+  await page.getByTestId("area-department").selectOption(NORTE);
+  await expect(page.getByTestId("area-name")).toHaveText("Norte (SYNTHETIC)");
+  await page.getByTestId("card-open").click();
+  const preview = page.getByTestId("card-preview");
+  await expect(preview).toHaveAttribute("alt", /Norte \(SYNTHETIC\), Córdoba \(SYNTHETIC\)/);
+  await expect(preview).toHaveAttribute("alt", /provisorio/);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("card-download").click()]);
+  expect(download.suggestedFilename()).toBe(`firecal_card_${NORTE}_2014-12.png`);
 });
