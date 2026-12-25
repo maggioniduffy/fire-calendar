@@ -46,8 +46,8 @@ export function MonthlyChart({ cal, source, earlyViirs, wide }: Props) {
   const unverified = !cal.band.verified;
 
   const csv = {
-    header: ["month", "harmonized", "status", "band_lo", "band_hi", "modis_reported", "viirs_reported"],
-    rows: series.map((p) => [p.key, p.value, p.status, p.lo, p.hi, p.modisReported, p.viirsReported]),
+    header: ["month", "harmonized", "status", "band_lo", "band_hi", "band_verified", "modis_reported", "viirs_reported"],
+    rows: series.map((p) => [p.key, p.value, p.status, p.lo, p.hi, p.lo === null ? null : p.bandVerified, p.modisReported, p.viirsReported]),
   };
 
   const legendItems: LegendItem[] = [{ label: `${d.harmonized} (${t.dashboard.seriesNames[cal.scale]})`, swatch: "sw-harmonized" }];
@@ -65,7 +65,7 @@ export function MonthlyChart({ cal, source, earlyViirs, wide }: Props) {
     <>
       {shown.key} · {d.harmonized} {fmt(shown.value)}
       {shown.provisional ? ` (${t.status.provisional})` : ""}
-      {shown.lo !== null && shown.hi !== null ? ` (${fmt(shown.lo)}–${fmt(shown.hi)})` : ""}
+      {shown.lo !== null && shown.hi !== null ? ` (${fmt(shown.lo)}–${fmt(shown.hi)}${!unverified && !shown.bandVerified ? `, ${d.monthUnverified}` : ""})` : ""}
       {shown.modisReported !== null ? ` · ${d.modisReported} ${fmt(shown.modisReported)}` : ""}
       {shown.viirsReported !== null ? ` · ${d.viirsReported} ${fmt(shown.viirsReported)}` : ""}
       {shown.viirsReportedEstimated ? ` (${t.calendar.estimated})` : ""}
@@ -83,11 +83,9 @@ export function MonthlyChart({ cal, source, earlyViirs, wide }: Props) {
       readout={readout}
       note={
         <>
-          {unverified && (
-            <p className="dash-note muted" data-testid="dash-band-note">
-              {lang === "es" ? cal.band.note_es : cal.band.note_en}
-            </p>
-          )}
+          <p className="dash-note muted" data-testid="dash-band-note">
+            {lang === "es" ? cal.band.note_es : cal.band.note_en}
+          </p>
           {earlyViirs && <p className="dash-note muted">{t.status.legendEarlyViirs}</p>}
         </>
       }

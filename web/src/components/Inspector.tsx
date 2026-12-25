@@ -51,6 +51,9 @@ function AreaFigures() {
   const model = buildInspectorModel(calendar, stats, state.scale);
   const { anomaly, key_figures: kf, meta } = stats;
   const note = lang === "en" ? calendar.band.note_en : calendar.band.note_es;
+  const bandRow = calendar.band.month.find((b) => b.year === model.row?.year && b.month === model.row?.month);
+  // Payload flag: the area. Row flag: this month's route. Without a row there is no band to qualify, only the reason.
+  const bandText = !bandRow || bandRow.verified ? "{note}" : calendar.band.verified ? t.inspector.bandMonthUnverified : t.inspector.bandUnverified;
   const estimatedNote = lang === "en" ? meta.estimated_note_en : meta.estimated_note_es;
   const column = model.row ? model.row[state.scale === "reported" ? "viirs_eq" : state.scale] : null;
   const mostActive = kf.most_active_month;
@@ -208,9 +211,9 @@ function AreaFigures() {
       {estimate && (
         <div className="stack" data-testid="estimated-note">
           <p className="muted">{estimateText}</p>
-          {model.estimated && !calendar.band.verified && (
+          {model.estimated && (
             <p className="muted" data-testid="band-note">
-              {format(t.inspector.bandUnverified, { note })}
+              {format(bandText, { note })}
             </p>
           )}
         </div>

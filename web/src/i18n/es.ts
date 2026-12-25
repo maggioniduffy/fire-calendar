@@ -142,6 +142,7 @@ const es = {
       modisReported: "MODIS reportado",
       viirsReported: "VIIRS reportado",
       bandUnverified: "Banda sin verificar",
+      monthUnverified: "sin verificar",
     },
     yearly: {
       title: "Total por año",
@@ -190,6 +191,7 @@ const es = {
     estimatedTag: "estimado",
     reportedNote: "Reportado por sensor: no se suma ni se arman mediana ni anomalía.",
     bandUnverified: "Sin verificar: {note}",
+    bandMonthUnverified: "La banda de este mes está sin verificar. {note}",
   },
   rain: {
     month: "Lluvia del mes",

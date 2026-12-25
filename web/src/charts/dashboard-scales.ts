@@ -60,6 +60,8 @@ export interface MonthPoint {
   viirsReportedEstimated: boolean;
   lo: number | null;
   hi: number | null;
+  /** The band of this month was validated (route and area); a verified area still has unverified months. */
+  bandVerified: boolean;
   /** The month comes (partly) from NRT: drawn with a hollow point. */
   provisional: boolean;
 }
@@ -67,7 +69,7 @@ export interface MonthPoint {
 /** Monthly rows of /calendar with the harmonized value (the payload's scale) and its band, in time order. */
 export function monthlySeries(cal: CalendarPayload): MonthPoint[] {
   const col = eqColumn(cal.scale);
-  const band = new Map<string, { lo: number | null; hi: number | null }>();
+  const band = new Map<string, { lo: number | null; hi: number | null; verified: boolean }>();
   for (const b of cal.band.month) if (b.month !== undefined) band.set(monthKey(b.year, b.month), b);
   return cal.months
     .map((m: MonthRow) => {
@@ -85,6 +87,7 @@ export function monthlySeries(cal: CalendarPayload): MonthPoint[] {
         viirsReportedEstimated: estimateCase("reported", m) !== null,
         lo: b?.lo ?? null,
         hi: b?.hi ?? null,
+        bandVerified: b?.verified === true,
         provisional: m.provisional === true,
       };
     })

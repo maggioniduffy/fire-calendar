@@ -143,6 +143,7 @@ const en: Messages = {
       modisReported: "MODIS reported",
       viirsReported: "VIIRS reported",
       bandUnverified: "Band unverified",
+      monthUnverified: "unverified",
     },
     yearly: {
       title: "Total per year",
@@ -191,6 +192,7 @@ const en: Messages = {
     estimatedTag: "estimated",
     reportedNote: "Reported per sensor: not summed, and no median or anomaly is computed.",
     bandUnverified: "Unverified: {note}",
+    bandMonthUnverified: "This month's band is unverified. {note}",
   },
   rain: {
     month: "Rainfall of the month",
