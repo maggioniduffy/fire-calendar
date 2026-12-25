@@ -9,6 +9,7 @@ from firecal.stages.enso_lite.cli import lite_command
 from firecal.stages.harmonize.commands import harmonize_app
 from firecal.stages.harmonize.series_cli import series_app
 from firecal.stages.publish.cli import boundaries_app, publish_app
+from firecal.stages.season.cli import season_app
 
 app = typer.Typer(no_args_is_help=True, help="Harmonized MODIS + VIIRS fire calendar.")
 
@@ -20,6 +21,7 @@ app.add_typer(harmonize_app, name="harmonize", help="MODIS/VIIRS harmonization b
 app.add_typer(series_app, name="series", help="Harmonized MODIS-eq / VIIRS-eq series layer (SA2.11).")
 app.add_typer(boundaries_app, name="boundaries", help="Administrative boundaries (SA7.2).")
 app.add_typer(publish_app, name="publish", help="Static export for the online demo (SA7.2).")
+app.add_typer(season_app, name="season", help="Fire season reports (SA8.4).")
 
 
 @app.callback()

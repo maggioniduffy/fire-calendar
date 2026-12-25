@@ -12,7 +12,7 @@ reviews and verifies; Sonnet builds and tests; Haiku does long runs, research an
 | SA8.1 | Dependency advisories: web lockfile and LightGBM | Sonnet | `pnpm audit` and `pip-audit` clean, or each remaining one listed with the reason; all suites green — **done 2026-12-25**: web clean (the `deck.gl` umbrella replaced by the three `@deck.gl/*` packages in use). Open: LightGBM CVE-2026-92786 has no fixed version; it needs a crafted model file and `pred_contrib`, and the code loads no model files |
 | SA8.2 | Monthly refresh with a quality check before publishing (design below) | Sonnet | Unit tests per rule, a real run against the published site, workflow reviewed — **done 2026-12-25**; the workflow itself has not run yet with the check |
 | SA8.3 | Validate the uncertainty bands per province and department | Haiku reads, Opus designs, Sonnet codes | Design fixed here before the run; `reports/08/SA8.3.md` |
-| SA8.4 | Report on the 2026 fire season under El Niño (association, never cause) | Haiku reads, Sonnet codes | Design fixed here before the run; `reports/08/SA8.4.md` |
+| SA8.4 | Report on the 2026 fire season under El Niño (association, never cause) | Haiku reads, Sonnet codes | Design fixed here before the run; `reports/08/SA8.4.md` — **done 2026-12-25**: lowest season of 2001–2026 in Argentina and Córdoba, seen by all five satellites; the frozen NOAA-20 → MODIS factor over-predicts August–September by 20.6 % (block-month coverage 71.0 %, nominal 80 %) |
 | SA8.5 | Drought and rainfall per area | Haiku researches the source | Source, license and access verified before any code |
 | SA8.6 | Compare areas, trends and province ranking | Sonnet | e2e; trend method fixed here first |
 | SA8.7 | Burned area (MCD64A1) next to the hot spots | Haiku runs, Sonnet codes | e2e; source and period shown |
@@ -79,7 +79,8 @@ Córdoba and in Argentina, with ONI from 1.80 (July) to 2.73 (October). So the r
   "seen by every sensor" only if each one agrees in sign with the harmonized series.
 - **Out-of-time test of the frozen calibration** (the first fire season after 2025). Months of 2026 with both sensors
   complete; predictions with `sf-2026.11.2`, never refitted. Report bias, WAPE and block-month coverage of the 80 %
-  band, all months and July onwards apart, next to the January–April figure already published (72.1 %). A month in
+  band, all months and July onwards apart, next to the January–April figure already published (72.1 %); correction after the
+  run: that figure is block-year coverage, its block-month counterpart is 77.0 %). A month in
   near-real time is shown apart. No pass threshold: it is reported as it comes out.
 - **El Niño context.** Season totals of the years whose July–October ONI is at or above +0.5, listed one by one, next to
   the rest. Descriptive: no p-value and no cause; SA5.5 found no detectable association with n = 25.
