@@ -52,7 +52,7 @@ manifest. The API validates the manifest with pydantic and serves only files lis
 ## API
 
 `GET /health` · `GET /layers` · `GET /layers/{id}` · `GET /layers/{id}/data` · `POST /calendar` ·
-`POST /stats` · `POST /cells` · `POST /detections` · `POST /export.csv` (phase 3).
+`POST /stats` · `POST /cells` · `POST /detections` · `POST /export.csv` (phase 3) · `POST /rain` (SA8.5).
 
 `/cells` returns positive 0.1° cell counts; `/detections` returns raw FIRMS points and requires a `bbox`. Both
 accept one `month` (`YYYY-MM`), a contiguous `start`/`end` range (`YYYY-MM`), or a season defined by distinct
@@ -61,6 +61,25 @@ each year, without wrapping across year boundaries. Single-month responses keep 
 season cell responses sum monthly values, while detections include only dates in the selected months. When a
 range or season has more detections than the response cap, the API samples evenly across the sorted points so
 the full period is represented; month requests retain the existing earliest-points cap.
+
+## Rainfall (SA8.5)
+
+`firecal rain download` fetches CHIRPS months into `data/raw/chirps3` (at most 4 requests at a time, sha256
+manifest); `firecal rain build` turns them into a national 0.1° table, `data/interim/rain` (`index.json` plus one
+parquet per month, about 100 MB). Both run in `make data`. Once a month is in the table its raw file is not needed:
+`download` asks the server (HEAD) for every month and fetches only those that are missing or changed.
+
+`POST /rain` takes `area` or `preset` (nothing else) and returns the whole period: `meta`, `n_cells`, `period`,
+monthly `mm`, and `spi3` / `spi6`, each with `values` (one per month), `arid` and `no_spi` (both one entry per
+calendar month, January first; the arid flag is computed from the totals of that window and calendar month).
+The static export writes the same payload as `rain/{id}.json` and adds a `rain` block to `manifest.json` (contract
+version 1, additive). Without a table the export has neither.
+
+CI (not wired yet in `deploy-demo`): cache `data/interim/rain` only, and `make data` downloads just the new months.
+Before `make data`, restore with `actions/cache/restore` (`path: data/interim/rain`,
+`key: rain-chirps3-v1-${{ github.run_id }}`, `restore-keys: rain-chirps3-v1-`); after it, save with
+`actions/cache/save` under the same path and key. With no cache the first run downloads every month since 1991
+(about 1.7 GB).
 
 ## Static publishing
 

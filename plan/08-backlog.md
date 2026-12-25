@@ -172,3 +172,13 @@ own median. Sortable; default order per 1,000 km².
   axis, never overlaid or summed.
 - Text: burned area and hot spots measure different things; MCD64A1 misses small fires; it uses active fires as an
   input, so the two are not independent evidence.
+
+## SA8.5 second step (fixed 2026-12-25, after the data review)
+
+Reviewed: the November 2026 extremes are what the source files hold (San Juan, September–November: 98.6 mm against a
+1991–2020 maximum of 65.7; Santa Cruz: 41.3 mm against a minimum of 50.1). Not checked against weather stations.
+
+- **Classes shown** for SPI-3: at or below −1.5 "much less rain than usual", −1.5 to −1 "less", −1 to 1 "near usual", 1 to
+  1.5 "more", 1.5 or above "much more". From ±2.5 the text adds that 30 reference years cannot size a value that rare.
+- **Refresh.** A CHIRPS outage never blocks the site: the refresh warns and continues with the cached table. The publish
+  check fails if rainfall that was live disappears or its history changes, like the other data.

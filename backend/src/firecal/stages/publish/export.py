@@ -45,11 +45,13 @@ from firecal.stages.calendar.service import (
 )
 from firecal.stages.calendar.store import YM, SeriesStore, _empty_rows, month_index
 from firecal.stages.publish.areas import SIMPLIFY_TOL_DEG, AreaDef
+from firecal.stages.rain import service as rain_service
+from firecal.stages.rain.table import RainTable
 
 VERSION = 1
 SCALES = ("viirs_eq", "modis_eq")
 DEFAULT_AREA = "p-cordoba"
-SUBTREES = ("calendar", "stats", "export", "areas", "cells")
+SUBTREES = ("calendar", "stats", "export", "areas", "cells", "rain")
 
 
 class PreloadedStore(SeriesStore):
@@ -139,6 +141,7 @@ class _State:
     store: PreloadedStore
     enso: pd.DataFrame | None
     out: Path
+    rain: RainTable | None = None
 
 
 _STATE: _State | None = None
@@ -175,6 +178,9 @@ def process_area(a: AreaDef) -> dict:
         write_atomic(st.out / "stats" / a.id / f"{scale}.json", dumps(stats_static(st.store, r, matrix)))
         text, _ = calendar_csv(st.store, r, matrix)
         write_atomic(st.out / "export" / a.id / f"{scale}.csv", text)
+    if st.rain is not None:
+        rain = rain_service.payload_for_cells(st.rain, r0.cell_lat, r0.cell_lon)
+        write_atomic(st.out / "rain" / f"{a.id}.json", dumps(rain))
     desc = describe(area)
     return {
         "id": a.id,
@@ -313,7 +319,7 @@ def _months(start: YM, end: YM):
         yield k // 12, k % 12 + 1
 
 
-def _prune(out: Path, ids: set[str]) -> None:
+def _prune(out: Path, ids: set[str], rain_ids: set[str]) -> None:
     """Remove files of areas that are no longer published (full runs only)."""
     for sub in ("calendar", "stats", "export"):
         for child in (out / sub).glob("*") if (out / sub).is_dir() else []:
@@ -321,6 +327,9 @@ def _prune(out: Path, ids: set[str]) -> None:
                 shutil.rmtree(child)
     for f in (out / "areas").glob("*.json") if (out / "areas").is_dir() else []:
         if f.stem not in ids:
+            f.unlink()
+    for f in (out / "rain").glob("*.json") if (out / "rain").is_dir() else []:
+        if f.stem not in rain_ids:
             f.unlink()
 
 
@@ -352,6 +361,7 @@ def export_static(
     include_detections: bool = True,
     detections_dir: Path | None = None,
     detections_tile_deg: float = 5,
+    rain: RainTable | None = None,
 ) -> Summary:
     """Write the static tree under `out`. `only` restricts the areas (manifest and areas.json list those)."""
     global _STATE
@@ -362,7 +372,7 @@ def export_static(
         raise ValueError(f"unknown area ids: {sorted(missing)}")
     store.national()
     store.coverage()  # read once, before forking the workers
-    _STATE = _State(store, enso, out)
+    _STATE = _State(store, enso, out, rain)
     if workers > 1:
         with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("fork")) as pool:
             rows = list(pool.map(process_area, todo, chunksize=4))
@@ -386,7 +396,8 @@ def export_static(
         else 0
     )
     if only is None:
-        _prune(out, {r["id"] for r in done})
+        ids = {r["id"] for r in done}
+        _prune(out, ids, ids if rain is not None else set())
     meta = store.meta()
     m = store.manifest
     manifest = {
@@ -415,6 +426,14 @@ def export_static(
         "partial": only is not None,
         **(notes or {}),
     }  # fmt: skip
+    if rain is not None:  # additive: clients of version 1 that do not know the key ignore it
+        info = rain_service.meta()
+        manifest["rain"] = {
+            "available": True,
+            "period": rain_service.period(rain),
+            "source": info["source"],
+            "license": info["license"],
+        }
     write_atomic(out / "manifest.json", dumps(manifest))
     n_files, size = _tree_stats(out)
     return Summary(len(done), skipped, n_files, size, time.time() - t0)

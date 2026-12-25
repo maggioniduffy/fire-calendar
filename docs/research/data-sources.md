@@ -110,7 +110,24 @@ ADM1 defects found (they decide how departments are assigned, see `backend/src/f
   100 km2 and lists it in `manifest.json` (36 of 549: the 15 comunas, 15 Buenos Aires partidos (Gran Buenos Aires and
   Pinamar), 2 of Mendoza, 3 of San Juan and Tucumán's Capital).
 
+## Rainfall: CHIRPS v3.0 (SA8.5)
+
+Read on 2026-12-25.
+
+- Product: [CHIRPS v3.0](https://www.chc.ucsb.edu/data/chirps3) monthly, **final** version, `latam` GeoTIFF, 0.05°,
+  Climate Hazards Center (UC Santa Barbara). No login.
+  `https://data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/latam/tifs/chirps-v3.0.YYYY.MM.tif` (about 4 MB each).
+- License CC BY 4.0. Citation: CHIRPS3 Data Repository, <https://doi.org/10.15780/G2JQ0P> (2025); Funk et al. (2026),
+  *Sci Data* 13, 718, <https://doi.org/10.1038/s41597-026-07096-4>.
+- Units: total mm per time period, so mm per month here (stated in the paper above). The files carry no units or
+  nodata tag; nodata is -9999 (seen in the files).
+- The final product appears around the third week of the following month (product page and
+  [README](https://data.chc.ucsb.edu/products/CHIRPS/v3.0/README-CHIRPSv3.0.txt)); a month not yet there answers 404.
+  The preliminary product is not used.
+- Unverified: agreement with station records in Argentina (no comparison with SMN data was made). The producers say
+  v3 is wetter than v2, partly because of the gauge undercatch correction, so totals may exceed raw gauge normals.
+
 ## Pending verification
 
-CONAE's Hot Spots Catalog and Thematic Viewer, SPI/SPEI (CHIRPS, ERA5, SPEIbase), Copernicus CEMS FWI, land cover
+CONAE's Hot Spots Catalog and Thematic Viewer, SPEI (ERA5, SPEIbase), Copernicus CEMS FWI, land cover
 (MCD12Q1 or ESA WorldCover), MCD64A1 burned areas.

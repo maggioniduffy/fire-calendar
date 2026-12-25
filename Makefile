@@ -29,7 +29,7 @@ web:
 # Frozen calibration applied by `make data` (committed in backend/calibrations/; never re-fitted here).
 CALIBRATION ?= sf-2026.11.2
 
-# Full data pipeline (FIRMS, NOAA CPC ONI, harmonized series). Heavy: see README for the memory cap.
+# Full data pipeline (FIRMS, NOAA CPC ONI, harmonized series, CHIRPS rainfall). Heavy: see README for the memory cap.
 # Months after the per-country files (2026 on) come from the FIRMS area API and need FIRMS_MAP_KEY; without it
 # the series ends with the per-country files. nrt-mask and completeness read detections, so they run before grid.
 data:
@@ -39,6 +39,7 @@ data:
 			&& uv run firecal firms nrt-mask && uv run firecal firms completeness; \
 	else echo "FIRMS_MAP_KEY not set: area API skipped, the series ends with the per-country files"; fi
 	cd backend && uv run firecal firms grid && uv run firecal series build --version $(CALIBRATION)
+	cd backend && uv run firecal rain download && uv run firecal rain build
 
 # Static export per province and department (SA7.2), into data/publish/static.
 static-export:

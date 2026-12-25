@@ -13,10 +13,15 @@ from firecal.stages.calendar import cells as cal_cells
 from firecal.stages.calendar import export as cal_export
 from firecal.stages.calendar import service as cal_service
 from firecal.stages.calendar.store import LAYER_ID, SeriesStore
+from firecal.stages.rain import service as rain_service
+from firecal.stages.rain import table as rain_table
 
 
 def create_app(
-    processed_dir: Path | None = None, detections_dir: Path | None = None, enso_path: Path | None = None
+    processed_dir: Path | None = None,
+    detections_dir: Path | None = None,
+    enso_path: Path | None = None,
+    rain_dir: Path | None = None,
 ) -> FastAPI:
     api = FastAPI(title="firecal", description="Read-only fire calendar API")
     cache: dict[str, object] = {}
@@ -59,6 +64,17 @@ def create_app(
                 return None
         return cache["enso"]  # type: ignore[return-value]
 
+    def get_rain() -> rain_table.RainTable:
+        """Rainfall table, loaded once and again when its index changes."""
+        path = rain_dir if rain_dir is not None else rain_table.default_dir()
+        try:
+            stamp = (path / rain_table.INDEX).stat().st_mtime_ns
+            if cache.get("rain_stamp") != stamp:
+                cache.update(rain=rain_table.load(path), rain_stamp=stamp)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="rain table not built") from exc
+        return cache["rain"]  # type: ignore[return-value]
+
     def run(fn, *args):
         try:
             return fn(*args)
@@ -99,6 +115,10 @@ def create_app(
     @api.post("/stats")
     def stats(req: cal_service.StatsRequest) -> dict:
         return run(cal_service.stats_payload, get_store(), req)
+
+    @api.post("/rain")
+    def rain(req: rain_service.RainRequest) -> dict:
+        return run(rain_service.rain_payload, get_rain(), req)
 
     @api.post("/cells")
     def cells(req: cal_cells.CellsRequest) -> dict:

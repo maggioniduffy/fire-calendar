@@ -11,6 +11,7 @@ from firecal.stages.publish import boundaries as bnd
 from firecal.stages.publish.areas import build_areas
 from firecal.stages.publish.check import run_check
 from firecal.stages.publish.export import PreloadedStore, export_static
+from firecal.stages.rain import table as rain_table
 
 publish_app = typer.Typer(no_args_is_help=True, help="Static export for the online demo (SA7.2).")
 boundaries_app = bnd.boundaries_app
@@ -59,6 +60,11 @@ def export_cmd(
     store.manifest  # noqa: B018  (fail early when the harmonized layer is not built)
     enso_path = enso_io.default_path()
     enso = enso_io.read_enso(enso_path) if enso_path.exists() else None
+    rain = None
+    if (rain_table.default_dir() / rain_table.INDEX).exists():
+        rain = rain_table.load()
+    else:
+        typer.echo("rain table not built (`firecal rain build`): no rain files in this export")
     notes = {
         "assignment": {
             "entre_rios_by_bbox": built.assigned_by_fallback,
@@ -69,7 +75,7 @@ def export_cmd(
     summary = export_static(
         out or default_out(), store, built.areas, enso, boundaries_info(info), only=only,
         workers=workers, pre_skipped=built.skipped, notes=notes, include_detections=not no_detections,
-        detections_tile_deg=detections_tile_deg,
+        detections_tile_deg=detections_tile_deg, rain=rain,
     )  # fmt: skip
     typer.echo(
         f"areas={summary.n_areas} skipped={len(summary.skipped)} files={summary.n_files} "
