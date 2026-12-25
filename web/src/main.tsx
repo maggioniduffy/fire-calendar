@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./theme/tokens.css";
 import "./styles.css";
+import "./components/burned.css";
 import { App } from "./App";
 import { SelectionProvider } from "./state/SelectionContext";
 import { prefs } from "./state/prefs";

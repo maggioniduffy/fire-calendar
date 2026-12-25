@@ -7,6 +7,7 @@ import typer
 
 from firecal import paths
 from firecal.io import enso as enso_io
+from firecal.stages.burned import table as burned_table
 from firecal.stages.calendar.validated import load_area_bands
 from firecal.stages.publish import boundaries as bnd
 from firecal.stages.publish.areas import build_areas
@@ -68,6 +69,11 @@ def export_cmd(
         rain = rain_table.load()
     else:
         typer.echo("rain table not built (`firecal rain build`): no rain files in this export")
+    burned = None
+    if (burned_table.default_dir() / burned_table.PROVENANCE).exists():
+        burned = burned_table.load()
+    else:
+        typer.echo("burned-area table missing (backend/reference/burned): no burned files in this export")
     notes = {
         "assignment": {
             "entre_rios_by_bbox": built.assigned_by_fallback,
@@ -78,7 +84,7 @@ def export_cmd(
     summary = export_static(
         out or default_out(), store, built.areas, enso, boundaries_info(info), only=only,
         workers=workers, pre_skipped=built.skipped, notes=notes, include_detections=not no_detections,
-        detections_tile_deg=detections_tile_deg, rain=rain,
+        detections_tile_deg=detections_tile_deg, rain=rain, burned=burned,
     )  # fmt: skip
     typer.echo(
         f"areas={summary.n_areas} skipped={len(summary.skipped)} files={summary.n_files} "

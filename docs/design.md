@@ -150,6 +150,22 @@ request data only once within 300 px of the viewport, at most 6 files at a time,
 - **Words:** counts depend on size, land cover and farming use. No "worst" or "best", no alert styling, no cause.
   The trend result (SA8.6) is one sentence in the compare card: no slopes, arrows or percentages.
 
+### Burned area
+
+MCD64A1 sits next to the hot spots, never on top of them or added to them (`/burned`).
+
+- **Inspector:** its own block above the downloads: one row, "Área quemada", with the km² of the chosen month and the
+  median of that calendar month; a status line when the month is partial, has no value or has no data yet; a short
+  source, period and median-years line; and one sentence saying that it measures something else, misses small fires
+  and is not independent evidence.
+- **Dashboard:** one full-width card under the hot-spot charts, with its own axis: monthly bars over the same months as
+  the hot spots, linked like the other charts, with CSV and PNG. Months above 10 % unmapped are drawn lighter; months
+  without a value (above 50 % unmapped, or not published) have no bar and a mark under the axis, so they never look
+  like a zero, which is an empty bar.
+- Neutral colours only (`--text`, `--muted`, `--accent` for the selection): no warning colours or icons.
+- Km² with one decimal under 10 and none above; 0 is a real zero.
+- Loading, error and "not published" are a line of text in both places.
+
 ### Calendar
 
 - Labels never collide: when rows are short only every 2nd or 3rd month is labelled (from January); year labels

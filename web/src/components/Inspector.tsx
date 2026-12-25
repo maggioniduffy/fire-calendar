@@ -13,6 +13,7 @@ import { earlyViirsEq, estimateCase, statusView } from "../state/monthStatus";
 import { usePrefs, useT } from "../state/prefs";
 import { useRain } from "../state/RainContext";
 import { useSelection } from "../state/SelectionContext";
+import { BurnedRow } from "./BurnedRow";
 import { Downloads } from "./Downloads";
 import { RainFigures, RainSource } from "./RainFigures";
 
@@ -226,6 +227,7 @@ export function Inspector() {
   return (
     <section className="inspector card" aria-labelledby="inspector-title" data-testid="inspector">
       <AreaFigures />
+      <BurnedRow />
       <Downloads />
     </section>
   );

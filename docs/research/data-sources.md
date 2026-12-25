@@ -110,6 +110,22 @@ ADM1 defects found (they decide how departments are assigned, see `backend/src/f
   100 km2 and lists it in `manifest.json` (36 of 549: the 15 comunas, 15 Buenos Aires partidos (Gran Buenos Aires and
   Pinamar), 2 of Mendoza, 3 of San Juan and Tucumán's Capital).
 
+## Burned area: MCD64A1 C6.1 (SA2.9, SA8.7)
+
+Read on 2026-12-25.
+
+- Product: MODIS/Terra+Aqua Burned Area Monthly L3 Global 500 m SIN Grid V061, NASA LP DAAC,
+  <https://doi.org/10.5067/MODIS/MCD64A1.061>. Download needs a free Earthdata login.
+- Reuse: NASA's [data use guidance](https://www.earthdata.nasa.gov/engage/open-data-services-software-policies/data-use-guidance)
+  says that data from a NASA-led mission without a marked restriction are CC0, and asks for the dataset to be cited
+  and NASA acknowledged. That no restriction is marked on this collection was checked on 2026-11-15 in its CMR record
+  (SA2.9).
+- Small fires: the global validation of Collection 6 (Boschetti et al. 2019,
+  <https://doi.org/10.1016/j.rse.2019.111490>) reports 72.6 % omission and 40.2 % commission error. It is global and of
+  C6; no validation for Argentina or of C6.1 was read (unverified).
+- Not independent of the hot spots: the mapping algorithm uses MODIS active fires (Giglio et al. 2018,
+  <https://doi.org/10.1016/j.rse.2018.08.005>).
+
 ## Rainfall: CHIRPS v3.0 (SA8.5)
 
 Read on 2026-12-25.
