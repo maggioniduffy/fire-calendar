@@ -193,3 +193,14 @@ autocorrelated noise (8–14 % instead of 5 %), one more reason not to relax it.
 The site shows no slopes and no arrows: one sentence in the comparison view says that 20 years of MODIS do not
 allow a trend to be told apart from year-to-year variation, that this is not proof of no change, and links the method.
 Revisit with more years.
+
+## SA8.7 additions (fixed 2026-12-25, before the code)
+
+- **Where the site gets it.** The raw files are 5.3 GB behind an Earthdata login, which the deploy workflow does not have.
+  The aggregated 0.1° table (1.6 MB) is committed under `backend/reference/` with its provenance, like the frozen
+  calibration; `data/` stays out of git. One command appends new months where a login exists; the monthly refresh never
+  needs it. Months after the table are "no data".
+- **Unmapped share.** Denominator: land pixels of the area, counted once from the `Burn Date` layer (everything but
+  water) with the same clip as the numerator, and stored per cell.
+- **Median** of the month: 2001–2025, the app's definition for hot spots; months above 50 % unmapped are left out of it.
+- The constant `LAST_YM` feeds an already published report: that report keeps its end; only the download default changes.
