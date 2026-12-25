@@ -140,7 +140,7 @@ function Chart({ cal, rain }: { cal: CalendarPayload; rain: RainPayload }) {
             data-testid="rain-svg"
           >
             <rect className="d-band-normal" x={MARGIN.l} width={width - MARGIN.l - MARGIN.r} y={ySpi(1)} height={ySpi(-1) - ySpi(1)} />
-            <YAxis ticks={niceTicks(0, mmMax, 3)} y={yMm} width={width} />
+            <YAxis ticks={niceTicks(0, mmMax, 3).filter((v) => v <= mmMax)} y={yMm} width={width} />
             <YAxis ticks={[-3, -1, 1, 3]} y={ySpi} width={width} />
             <text className="d-tick" x={MARGIN.l} y={MM.top - 10}>
               {d.mmAxis}
