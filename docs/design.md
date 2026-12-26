@@ -59,7 +59,8 @@ row of the center card. No section navigation.
     inside a unit and never leaving the "·" at the end of a line; a
     short source and period line that is always visible; a "Fuente y método" ("Source and method") disclosure (44 px
     summary) with the full source text, source level, data period and calibration version; then the estimated (see "Estimated values"),
-    drift, early VIIRS-eq, reported and unverified-band notes, always outside the disclosure; downloads.
+    drift, early VIIRS-eq, reported and unverified-band notes, always outside the disclosure; downloads. When rainfall
+    is published, its rows follow the hot-spot figures (see "Rainfall").
   - **Calendar** (`1.6 1 420px`): one sentence with the main finding on top; the year × month heatmap; and the
     chart of the series against the climatology: bars in `--text`, p25–p75 band in `--secondary` at 0.55 opacity
     and months above p90 in `--accent` with a `--casing` outline.
@@ -69,6 +70,19 @@ row of the center card. No section navigation.
   ENSO phase band per year (El Niño `--ctrl`, La Niña `--border`, Neutral `--bg`), `--accent` marks on the most
   active months and a 5 px `--accent` playhead. Play advances month by month through the map and the inspector.
   El Niño / La Niña / Neutral legend.
+
+### Downloads and shareable card
+
+- Downloads close the inspector. In the published version the hot-spot CSV is built in the browser from the 5° tiles
+  (at most 36 months, 6 requests at a time, progress bar and a "Cancelar" button); after it, one line says why the
+  number of rows is not the map total, and another names the months with no raw detections.
+- "Tarjeta (PNG)" opens a dialog with the preview, "Descargar PNG" and, only where the browser can share files,
+  "Compartir".
+- The card is 1200 × 630 on `--surface`: project, area (with its province for a department) and month across the top;
+  the figure with its "estimado" / "provisorio" chips on `--raised` and the median comparison on the left; the year ×
+  month heatmap (calendar ramp, chosen month outlined in `--accent` with `--casing`) on the right; notes, source,
+  period and author at the bottom. No warning colors or icons: it must not read as an alert. Custom areas are named
+  "Área personalizada", so no coordinates or location are written.
 
 ### Dashboard tab
 
@@ -90,8 +104,67 @@ Dashboard shows the selected area as a grid of chart cards on `--raised`, built 
   end of the Dashboard, and is written into every PNG.
 - Charts are linked: hovering a month highlights it in every chart; clicking sets `selection.month`, which the
   calendar uses too. Seasonality has no year of its own, so a click picks that month of the latest year.
-- Not shown, because no payload provides them yet: day/night split, FRP distribution, ENSO phase and drought. They
-  stay hidden (see "Only what works").
+- Not shown, because no payload provides them yet: day/night split and FRP distribution. They stay hidden (see "Only
+  what works").
+
+### Rainfall
+
+Association only: nothing says or suggests that rain, or its lack, caused fires. The index is a "déficit de lluvia"
+("rainfall deficit"), never "drought" in general.
+
+- **Inspector**, after the hot-spot figures (also in the Reported view): "Lluvia del mes" (mm) and "Lluvia en 3 meses
+  (SPI-3)" (signed, two decimals; the clipped ends read "≤ −3" and "≥ +3") as two rows, the class in words under
+  them, then a muted note when one applies: unstable (arid calendar month), too rare to size (from ±2.5), no SPI-3 for
+  that calendar month, or no rainfall data (saying where the rainfall ends for a newer month). Classes: at or below
+  −1.5 much less rain than usual, up to −1 less, between −1 and 1 near usual, from 1 more, from 1.5 much more. Source,
+  rainfall period, reference, license, DOI and the payload's note go in "Fuente y método".
+- **Dashboard:** one card directly under the monthly hot-spot series; both take the full grid row, so their months
+  line up. It covers the months of the fire calendar only. One drawing, two panels, each with its own axis: monthly mm
+  as bars (the water colour) and SPI-3 as a `--text` line over the −1 to 1 band (`--secondary`, the "normal" mark).
+  Unstable months carry a hollow point; a month without data is a gap. Never drawn over the hot spots; hover, click
+  and the chosen month are linked like the other charts; `CSV` and `PNG` as they have.
+- No alert or ramp colour: SPI is read by position and words, never by colour alone.
+- **States:** loading and error are said in the row and the card. When rainfall is not published (old export, or API
+  404 / 503) neither is shown. One request per area.
+
+### Compare areas and province ranking
+
+Two parts at the end of the Dashboard tab, after its source line, in the chart-card style (SA8.6). They use the
+published province and department files, so the local API app shows one sentence saying they are not available. They
+request data only once within 300 px of the viewport, at most 6 files at a time, cached; leaving the tab aborts.
+
+- **Compare areas:** the current area plus up to 2 provinces or departments. A search box (accents and case ignored;
+  arrows, Enter, Escape) adds one; chips show the areas and remove the added ones. Unit: hot spots or per 1,000 km²
+  (`areas.json` area). All areas follow the page's series. Monthly: one panel per area on one shared value axis;
+  dashed = estimated, hollow point = provisional. Yearly: one line per area over complete years; an incomplete year is
+  a separate hollow mark on a shaded column, never joined as a total. An area is told apart by marker shape (circle,
+  square, triangle) and colour, always with its name beside it. Both charts have `CSV` / `PNG`.
+- **URL:** `compare=id,id`, `area=<current area>` next to it and `unit=km2`; unknown ids are ignored; adding,
+  removing and the unit push a history entry. A link with `compare` opens on the Dashboard. Without these parameters
+  nothing changes.
+- **Province ranking:** the 24 provinces for the chosen month or its year (switch): hot spots, per 1,000 km² (default
+  order, descending) and "× mediana", the value over the province's own median (the app's baseline: complete years
+  without the chosen one). Sortable header buttons with `aria-sort`; missing values are a dash and always last. A
+  partial year is summed and said to be partial, with no ratio. The current province has an accent bar; choosing a
+  province selects it and the table stays where it was. A province whose file fails is named, with "Reintentar".
+- **Words:** counts depend on size, land cover and farming use. No "worst" or "best", no alert styling, no cause.
+  The trend result (SA8.6) is one sentence in the compare card: no slopes, arrows or percentages.
+
+### Burned area
+
+MCD64A1 sits next to the hot spots, never on top of them or added to them (`/burned`).
+
+- **Inspector:** its own block above the downloads: one row, "Área quemada", with the km² of the chosen month and the
+  median of that calendar month; a status line when the month is partial, has no value or has no data yet; a short
+  source, period and median-years line; and one sentence saying that it measures something else, misses small fires
+  and is not independent evidence.
+- **Dashboard:** one full-width card under the hot-spot charts, with its own axis: monthly bars over the same months as
+  the hot spots, linked like the other charts, with CSV and PNG. Months above 10 % unmapped are drawn lighter; months
+  without a value (above 50 % unmapped, or not published) have no bar and a mark under the axis, so they never look
+  like a zero, which is an empty bar.
+- Neutral colours only (`--text`, `--muted`, `--accent` for the selection): no warning colours or icons.
+- Km² with one decimal under 10 and none above; 0 is a real zero.
+- Loading, error and "not published" are a line of text in both places.
 
 ### Calendar
 

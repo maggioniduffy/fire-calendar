@@ -11,8 +11,11 @@ import {
 } from "../state/inspectorModel";
 import { earlyViirsEq, estimateCase, statusView } from "../state/monthStatus";
 import { usePrefs, useT } from "../state/prefs";
+import { useRain } from "../state/RainContext";
 import { useSelection } from "../state/SelectionContext";
+import { BurnedRow } from "./BurnedRow";
 import { Downloads } from "./Downloads";
+import { RainFigures, RainSource } from "./RainFigures";
 
 /** A " · "-joined value that may wrap between its parts: the separator travels with the part after it. */
 function Units({ text }: { text: string }) {
@@ -29,6 +32,7 @@ function AreaFigures() {
   const t = useT();
   const { lang } = usePrefs();
   const { state, data } = useSelection();
+  const rain = useRain();
   const heading = (month: string) => format(t.inspector.heading, { area: areaName(state.area, t), month });
 
   if (data.status !== "ready" || data.statsPending) {
@@ -48,6 +52,9 @@ function AreaFigures() {
   const model = buildInspectorModel(calendar, stats, state.scale);
   const { anomaly, key_figures: kf, meta } = stats;
   const note = lang === "en" ? calendar.band.note_en : calendar.band.note_es;
+  const bandRow = calendar.band.month.find((b) => b.year === model.row?.year && b.month === model.row?.month);
+  // Payload flag: the area. Row flag: this month's route. Without a row there is no band to qualify, only the reason.
+  const bandText = !bandRow || bandRow.verified ? "{note}" : calendar.band.verified ? t.inspector.bandMonthUnverified : t.inspector.bandUnverified;
   const estimatedNote = lang === "en" ? meta.estimated_note_en : meta.estimated_note_es;
   const column = model.row ? model.row[state.scale === "reported" ? "viirs_eq" : state.scale] : null;
   const mostActive = kf.most_active_month;
@@ -147,6 +154,7 @@ function AreaFigures() {
           </dl>
         )}
       </div>
+      <RainFigures rain={rain} month={model.ref} />
       <p className="muted num source-short" data-testid="fig-source-short">
         <Units text={format(t.shortSource, source)} />
       </p>
@@ -184,6 +192,7 @@ function AreaFigures() {
             </dd>
           </div>
         </dl>
+        {rain.status === "ready" && <RainSource rain={rain.rain} />}
       </details>
       {status.drift && (
         <p className="muted" data-testid="drift-note">
@@ -203,9 +212,9 @@ function AreaFigures() {
       {estimate && (
         <div className="stack" data-testid="estimated-note">
           <p className="muted">{estimateText}</p>
-          {model.estimated && !calendar.band.verified && (
+          {model.estimated && (
             <p className="muted" data-testid="band-note">
-              {format(t.inspector.bandUnverified, { note })}
+              {format(bandText, { note })}
             </p>
           )}
         </div>
@@ -218,6 +227,7 @@ export function Inspector() {
   return (
     <section className="inspector card" aria-labelledby="inspector-title" data-testid="inspector">
       <AreaFigures />
+      <BurnedRow />
       <Downloads />
     </section>
   );

@@ -1,4 +1,4 @@
-import { WebMercatorViewport } from "deck.gl";
+import { WebMercatorViewport } from "@deck.gl/core";
 import { describe, expect, it } from "vitest";
 import { fitView, type Rect, type View } from "./mapFit";
 

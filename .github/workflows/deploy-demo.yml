@@ -1,10 +1,19 @@
 name: Deploy demo
 
-# Manual: rebuilds data/ from FIRMS, NOAA CPC and geoBoundaries, exports per province and department, builds the
-# static web and deploys it to Cloudflare Pages (project fire-calendar). Secrets: CLOUDFLARE_API_TOKEN (Pages edit)
-# and CLOUDFLARE_ACCOUNT_ID; FIRMS_MAP_KEY (FIRMS area API, for the months after the per-country files).
+# Monthly and manual: rebuilds data/ from FIRMS, NOAA CPC and geoBoundaries, exports per province and department,
+# builds the static web and deploys it to Cloudflare Pages (project fire-calendar). Secrets: CLOUDFLARE_API_TOKEN
+# (Pages edit) and CLOUDFLARE_ACCOUNT_ID; FIRMS_MAP_KEY (FIRMS area API, for the months after the per-country files).
+# Nothing is deployed unless `firecal publish check` passes against the live site (SA8.2). accept_changes
+# (manual runs only) publishes a legitimate change despite failed rules; the size limits are never waived.
 on:
+  schedule:
+    - cron: "23 9 6 * *" # UTC; the 6th, so that last month's near-real-time data is complete
   workflow_dispatch:
+    inputs:
+      accept_changes:
+        description: Publish even if the comparison with the live site fails (size limits still apply)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,7 +25,10 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # Without a cached rain table the run also downloads CHIRPS since 1991 (about 1.7 GB, bounded to 30 min).
+    timeout-minutes: 120
+    env:
+      SITE_URL: https://fire-calendar.pages.dev
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -33,12 +45,25 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - run: make install
+      # Rain table only (docs/architecture.md): with it `make data` downloads just the new months.
+      - name: Restore the rain table
+        uses: actions/cache/restore@v4
+        with:
+          path: data/interim/rain
+          key: rain-chirps3-v1-${{ github.run_id }}
+          restore-keys: rain-chirps3-v1-
       - name: Data pipeline
         run: |
           test -n "$FIRMS_MAP_KEY" || { echo "::error::FIRMS_MAP_KEY secret missing: the site would have no 2026 months"; exit 1; }
           make data
         env:
           FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+      - name: Save the rain table
+        if: hashFiles('data/interim/rain/months/*.parquet') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: data/interim/rain
+          key: rain-chirps3-v1-${{ github.run_id }}
       - name: Static export
         run: make static-export
         env:
@@ -51,6 +76,16 @@ jobs:
         run: >-
           python3 -c "import json,sys; e=json.load(open('data/publish/site/data/calendar/p-cordoba/viirs_eq.json'))['period']['end'];
           print('series ends', e); sys.exit(0 if e >= '2026-01' else 1)"
+      - name: Check against the published site
+        run: |
+          args=()
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$ACCEPT_CHANGES" = "true" ]; then
+            args+=(--accept-changes)
+          fi
+          cd backend && uv run firecal publish check --new ../data/publish/site/data --site ../data/publish/site \
+            --published "$SITE_URL/data" --summary "$GITHUB_STEP_SUMMARY" "${args[@]}"
+        env:
+          ACCEPT_CHANGES: ${{ inputs.accept_changes }}
       - name: Deploy to Cloudflare Pages
         run: >-
           npx -y wrangler@4.40.0 pages deploy data/publish/site --project-name fire-calendar --branch main
@@ -58,3 +93,15 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Verify that the live site has this export
+        run: |
+          expected=$(python3 -c "import json; print(json.load(open('data/publish/site/data/manifest.json'))['generated_at'])")
+          for attempt in $(seq 1 12); do
+            live=$(curl -fsS --max-time 10 "$SITE_URL/data/manifest.json?run=$GITHUB_RUN_ID-$attempt" \
+              | python3 -c "import json,sys; print(json.load(sys.stdin)['generated_at'])") || live=""
+            echo "attempt $attempt: live '$live', exported '$expected'"
+            [ "$live" = "$expected" ] && exit 0
+            sleep 10
+          done
+          echo "::error::the live manifest does not show the export of this run"
+          exit 1

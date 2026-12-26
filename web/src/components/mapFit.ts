@@ -1,4 +1,4 @@
-import { WebMercatorViewport } from "deck.gl";
+import { WebMercatorViewport } from "@deck.gl/core";
 
 export type View = { longitude: number; latitude: number; zoom: number; pitch: number; bearing: number };
 /** A box over the canvas, in canvas pixels. */

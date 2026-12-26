@@ -220,6 +220,55 @@ def burned_ml_cmd(
     typer.echo(f"runtime {time.time() - t0:.1f} s, peak RSS (main process) {peak_mb:.0f} MB")
 
 
+@harmonize_app.command("area-bands")
+def area_bands_cmd(
+    out: Annotated[Path, typer.Option(help="Markdown report path.")] = REPO_ROOT
+    / "reports"
+    / "08"
+    / "SA8.3.md",
+) -> None:
+    """SA8.3: coverage of the province and department bands (leave-one-year-out); changes nothing shown."""
+    from firecal.stages.harmonize.area_bands import assemble, build_cells, membership
+    from firecal.stages.harmonize.area_bands_report import build_report
+    from firecal.stages.harmonize.regions import build_cube, build_monthly_region_table
+    from firecal.stages.publish import boundaries as bnd
+    from firecal.stages.publish.areas import build_areas
+
+    t0 = time.time()
+    root = bnd.boundaries_dir()
+    levels = bnd.read_manifest(root)["levels"]
+    built = build_areas(root / levels["ADM1"]["file"], root / levels["ADM2"]["file"])
+    cube = build_cube(build_monthly_region_table())
+    cells = build_cells(cube)
+    areas, excluded = membership(built.areas, cells)
+    res = assemble(cube, cells, areas, excluded)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(build_report(res, dt.date.today()))
+    typer.echo(str(out))
+    peak_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+    typer.echo(f"runtime {time.time() - t0:.1f} s, peak RSS {peak_mb:.0f} MB")
+    for r in res.control:
+        typer.echo(f"control {r['direction']} {r['period']}: {r['measured']:.4f} (ref {r['reference']})")
+    if not res.valid:
+        typer.echo("control failed: the run is not valid")
+        raise typer.Exit(1)
+
+
+@harmonize_app.command("area-bands-freeze")
+def area_bands_freeze_cmd(
+    version: Annotated[str, typer.Option(help="Frozen calibration the bands belong to.")] = "sf-2026.11.2",
+) -> None:
+    """SA8.3b: fit the department bounds once and freeze them, with per-area coverage, next to the
+    calibration. An existing file is never overwritten."""
+    from firecal.stages.harmonize.area_bands_freeze import run_freeze
+
+    t0 = time.time()
+    path = run_freeze(version, log=typer.echo)
+    peak_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+    typer.echo(str(path))
+    typer.echo(f"runtime {time.time() - t0:.1f} s, peak RSS {peak_mb:.0f} MB")
+
+
 @harmonize_app.command("continuity")
 def continuity_cmd(
     out: Annotated[Path, typer.Option(help="Markdown report path.")] = REPO_ROOT

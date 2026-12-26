@@ -1,4 +1,4 @@
-import type { ApiScale, BBox, CalendarRequest, CellsRequest, StatsRequest } from "../api/types";
+import type { ApiScale, BBox, CalendarRequest, CellsRequest, RainRequest, StatsRequest } from "../api/types";
 
 /** [lon, lat] */
 export type LonLat = [number, number];
@@ -214,6 +214,12 @@ export function toRequest(state: SelectionState): CalendarRequest {
   }
   const ring = [...area.vertices, area.vertices[0]];
   return { ...base, area: { type: "polygon", geojson: { type: "Polygon", coordinates: [ring] } } };
+}
+
+/** Body of /rain: the area alone (the whole rainfall period comes back, whatever the series or month). */
+export function toRainRequest(state: SelectionState): RainRequest {
+  const { area, preset, region } = toRequest(state);
+  return area ? { area } : region ? { region } : { preset };
 }
 
 /**

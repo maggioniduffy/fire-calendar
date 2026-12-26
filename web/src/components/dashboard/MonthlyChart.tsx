@@ -4,13 +4,14 @@ import type { CalendarPayload } from "../../api/types";
 import { useT, usePrefs } from "../../state/prefs";
 import { MARGIN, XLabel, YAxis, useNumberFormat } from "./Axes";
 import { CHART_HEIGHT, ChartFrame, Legend, type LegendItem, type SourceLine } from "./ChartFrame";
-import { bandPath, linePaths, useMonthLink } from "./link";
+import { bandPaths, linePaths, useMonthLink } from "./link";
 
 interface Props {
   cal: CalendarPayload;
   source: SourceLine;
   /** The period has VIIRS-eq months extrapolated with the Terra-only factor. */
   earlyViirs: boolean;
+  wide?: boolean;
 }
 
 type Pt = { x: number; y: number };
@@ -30,7 +31,7 @@ function runs(points: (Pt | null)[], dashed: boolean[]): { d: string; dashed: bo
   return out.map((r) => ({ d: linePaths(r.pts)[0], dashed: r.dashed }));
 }
 
-export function MonthlyChart({ cal, source, earlyViirs }: Props) {
+export function MonthlyChart({ cal, source, earlyViirs, wide }: Props) {
   const t = useT();
   const { lang } = usePrefs();
   const fmt = useNumberFormat();
@@ -45,8 +46,8 @@ export function MonthlyChart({ cal, source, earlyViirs }: Props) {
   const unverified = !cal.band.verified;
 
   const csv = {
-    header: ["month", "harmonized", "status", "band_lo", "band_hi", "modis_reported", "viirs_reported"],
-    rows: series.map((p) => [p.key, p.value, p.status, p.lo, p.hi, p.modisReported, p.viirsReported]),
+    header: ["month", "harmonized", "status", "band_lo", "band_hi", "band_verified", "modis_reported", "viirs_reported"],
+    rows: series.map((p) => [p.key, p.value, p.status, p.lo, p.hi, p.lo === null ? null : p.bandVerified, p.modisReported, p.viirsReported]),
   };
 
   const legendItems: LegendItem[] = [{ label: `${d.harmonized} (${t.dashboard.seriesNames[cal.scale]})`, swatch: "sw-harmonized" }];
@@ -64,7 +65,7 @@ export function MonthlyChart({ cal, source, earlyViirs }: Props) {
     <>
       {shown.key} · {d.harmonized} {fmt(shown.value)}
       {shown.provisional ? ` (${t.status.provisional})` : ""}
-      {shown.lo !== null && shown.hi !== null ? ` (${fmt(shown.lo)}–${fmt(shown.hi)})` : ""}
+      {shown.lo !== null && shown.hi !== null ? ` (${fmt(shown.lo)}–${fmt(shown.hi)}${!unverified && !shown.bandVerified ? `, ${d.monthUnverified}` : ""})` : ""}
       {shown.modisReported !== null ? ` · ${d.modisReported} ${fmt(shown.modisReported)}` : ""}
       {shown.viirsReported !== null ? ` · ${d.viirsReported} ${fmt(shown.viirsReported)}` : ""}
       {shown.viirsReportedEstimated ? ` (${t.calendar.estimated})` : ""}
@@ -74,6 +75,7 @@ export function MonthlyChart({ cal, source, earlyViirs }: Props) {
   return (
     <ChartFrame
       id="monthly"
+      wide={wide}
       title={d.title}
       source={source}
       csv={csv}
@@ -81,11 +83,9 @@ export function MonthlyChart({ cal, source, earlyViirs }: Props) {
       readout={readout}
       note={
         <>
-          {unverified && (
-            <p className="dash-note muted" data-testid="dash-band-note">
-              {lang === "es" ? cal.band.note_es : cal.band.note_en}
-            </p>
-          )}
+          <p className="dash-note muted" data-testid="dash-band-note">
+            {lang === "es" ? cal.band.note_es : cal.band.note_en}
+          </p>
           {earlyViirs && <p className="dash-note muted">{t.status.legendEarlyViirs}</p>}
         </>
       }
@@ -99,7 +99,7 @@ export function MonthlyChart({ cal, source, earlyViirs }: Props) {
         const y = linear([0, ymax], [H - MARGIN.b, MARGIN.t]);
         const pts = series.map((p) => (p.value === null ? null : { x: x(p.index), y: y(p.value) }));
         const dashed = series.map((p) => p.status === "estimated");
-        const bandPts = series.filter((p) => p.lo !== null && p.hi !== null);
+        const bands = bandPaths(series.map((p) => (p.lo === null || p.hi === null ? null : { x: x(p.index), hi: y(p.hi), lo: y(p.lo) })));
         const years = [...new Set(series.map((p) => p.year))];
         const every = Math.max(1, Math.ceil((years.length * 44) / (width - MARGIN.l - MARGIN.r)));
         const onMove = (e: PointerEvent<SVGSVGElement>) => {
@@ -134,15 +134,9 @@ export function MonthlyChart({ cal, source, earlyViirs }: Props) {
                 <XLabel key={yr} x={x(yr * 12)} y={H - 8} text={String(yr)} anchor={i === 0 ? "start" : "middle"} />
               ) : null,
             )}
-            {hasBand && (
-              <path
-                className="d-band"
-                d={bandPath(
-                  bandPts.map((p) => ({ x: x(p.index), y: y(p.hi!) })),
-                  bandPts.map((p) => ({ x: x(p.index), y: y(p.lo!) })),
-                )}
-              />
-            )}
+            {bands.map((path) => (
+              <path key={path.slice(0, 40)} className="d-band" d={path} />
+            ))}
             {link.hover && link.hover.year !== null && link.hover.month === null && (
               <rect
                 className="d-year-hover"

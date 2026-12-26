@@ -9,14 +9,23 @@ from fastapi.responses import FileResponse, Response
 from firecal import paths
 from firecal.io import enso as enso_io
 from firecal.layers.manifest import LayerManifest, discover_layers
+from firecal.stages.burned import service as burned_service
+from firecal.stages.burned import table as burned_table
 from firecal.stages.calendar import cells as cal_cells
 from firecal.stages.calendar import export as cal_export
 from firecal.stages.calendar import service as cal_service
 from firecal.stages.calendar.store import LAYER_ID, SeriesStore
+from firecal.stages.rain import service as rain_service
+from firecal.stages.rain import table as rain_table
 
 
 def create_app(
-    processed_dir: Path | None = None, detections_dir: Path | None = None, enso_path: Path | None = None
+    processed_dir: Path | None = None,
+    detections_dir: Path | None = None,
+    enso_path: Path | None = None,
+    rain_dir: Path | None = None,
+    bands_dir: Path | None = None,
+    burned_dir: Path | None = None,
 ) -> FastAPI:
     api = FastAPI(title="firecal", description="Read-only fire calendar API")
     cache: dict[str, object] = {}
@@ -59,6 +68,28 @@ def create_app(
                 return None
         return cache["enso"]  # type: ignore[return-value]
 
+    def get_rain() -> rain_table.RainTable:
+        """Rainfall table, loaded once and again when its index changes."""
+        path = rain_dir if rain_dir is not None else rain_table.default_dir()
+        try:
+            stamp = (path / rain_table.INDEX).stat().st_mtime_ns
+            if cache.get("rain_stamp") != stamp:
+                cache.update(rain=rain_table.load(path), rain_stamp=stamp)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="rain table not built") from exc
+        return cache["rain"]  # type: ignore[return-value]
+
+    def get_burned() -> burned_table.BurnedTable:
+        """Committed burned-area table, loaded once and again when its provenance changes."""
+        path = burned_dir if burned_dir is not None else burned_table.default_dir()
+        try:
+            stamp = (path / burned_table.PROVENANCE).stat().st_mtime_ns
+            if cache.get("burned_stamp") != stamp:
+                cache.update(burned=burned_table.load(path), burned_stamp=stamp)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="burned-area table not available") from exc
+        return cache["burned"]  # type: ignore[return-value]
+
     def run(fn, *args):
         try:
             return fn(*args)
@@ -94,11 +125,19 @@ def create_app(
 
     @api.post("/calendar")
     def calendar(req: cal_service.CalendarRequest) -> dict:
-        return run(cal_service.calendar_payload, get_store(), req, get_enso())
+        return run(cal_service.calendar_payload, get_store(), req, get_enso(), bands_dir)
 
     @api.post("/stats")
     def stats(req: cal_service.StatsRequest) -> dict:
         return run(cal_service.stats_payload, get_store(), req)
+
+    @api.post("/rain")
+    def rain(req: rain_service.RainRequest) -> dict:
+        return run(rain_service.rain_payload, get_rain(), req)
+
+    @api.post("/burned")
+    def burned(req: burned_service.BurnedRequest) -> dict:
+        return run(burned_service.burned_payload, get_burned(), req)
 
     @api.post("/cells")
     def cells(req: cal_cells.CellsRequest) -> dict:

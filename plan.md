@@ -23,6 +23,7 @@ Docs: [architecture](docs/architecture.md), [design](docs/design.md), [validatio
 | 5b | Atmospheric rivers and fire | [plan/05b-atmospheric-rivers.md](plan/05b-atmospheric-rivers.md) | 4 | deferred |
 | 6 | Experimental prediction | [plan/06-ml-outlook.md](plan/06-ml-outlook.md) | 2, 5 | deferred |
 | 7 | Publication | [plan/07-submission.md](plan/07-submission.md) | 4 | active |
+| 8 | Open audit findings, then additions | [plan/08-backlog.md](plan/08-backlog.md) | 7 | done 2026-12-25 (first monthly run with the check pending) |
 
 ## Order
 
@@ -30,6 +31,17 @@ Docs: [architecture](docs/architecture.md), [design](docs/design.md), [validatio
 
 If something slips, cut in this order: Dashboard tab (SA4.8), lag analysis SA5.5 (the ENSO phase row stays),
 LightGBM (the scale factor stays), NRT.
+
+## Backlog
+
+From the project audit of 2026-12-24. Its findings 1, 2, 4, 5 and 6 were fixed in PR 17. Worked on in [phase 8](plan/08-backlog.md).
+
+All of it was done on 2026-12-25 (SA8.1 to SA8.8 and SA8.3b). Still open:
+
+- LightGBM CVE-2026-92786 has no fixed version (no exposure here: the code loads no model files).
+- The monthly refresh with the publish check has to complete its first run on GitHub.
+- Burned area is a committed table: each new month needs `firecal burned append` with an Earthdata login.
+- The frozen NOAA-20 to MODIS factor over-predicts August and September (`reports/08/SA8.4.md`).
 
 ## Progress
 
@@ -153,3 +165,6 @@ LightGBM (the scale factor stays), NRT.
   Deferred by the user: scheduled data refresh and deploy, dependency advisories. UI audit: `plan/04-web-app.md`.
 - 2026-12-24: UI audit SA4.16–SA4.18 done (same branch): 16 findings corrected, `docs/design.md` updated. Checks: vitest
   141, e2e 125/125 with axe. Not deployed.
+- 2026-12-25: phase 8. Validated bands per province and department, CHIRPS rainfall and SPI-3, burned area, comparison
+  and ranking of areas, hot-spot CSV and card in the published version, 2026 season and trend reports, monthly refresh
+  with a check before publishing.

@@ -3,13 +3,17 @@ import { ApiError, postExport, STATIC_MODE } from "../api/client";
 import { filenameFromDisposition, saveBlob } from "../api/download";
 import { useT } from "../state/prefs";
 import { useSelection } from "../state/SelectionContext";
-import { toRequest } from "../state/selection";
+import { toCellsRequest, toRequest } from "../state/selection";
+import { getCatalog } from "../api/staticData";
+import { HotspotsDownload } from "./HotspotsDownload";
+import { ShareCard } from "./ShareCard";
 
 type Kind = "calendar" | "detections";
 type Message = "error" | "detectionsUnavailable";
 
 /**
- * CSV downloads for the selected area and period. The hot-spot CSV is offered until the server answers 404 (it
+ * CSV downloads and the shareable card for the selected area and period. In static mode the hot-spot CSV is built
+ * in the browser (HotspotsDownload) when the data publishes raw detections. With the API: The hot-spot CSV is offered until the server answers 404 (it
  * has no raw detections): then the button is removed for the rest of the session and a message says why. It is
  * not probed in advance because the only way to ask is to request the file itself.
  */
@@ -19,6 +23,8 @@ export function Downloads() {
   const [busy, setBusy] = useState<Kind | null>(null);
   const [detectionsAvailable, setDetectionsAvailable] = useState(true);
   const [message, setMessage] = useState<Message | null>(null);
+  const published = STATIC_MODE ? (getCatalog()?.manifest.detections?.available ?? false) : false;
+  const hotspots = published ? toCellsRequest(state) : null;
 
   const download = async (kind: Kind) => {
     setBusy(kind);
@@ -51,7 +57,10 @@ export function Downloads() {
         {button("calendar")}
         {detectionsAvailable && !STATIC_MODE && button("detections")}
       </div>
-      {STATIC_MODE && (
+      {/* Keyed by the request: changing area, period or scale cancels a running download and clears its message. */}
+      {hotspots && <HotspotsDownload key={JSON.stringify(hotspots)} request={hotspots} />}
+      <ShareCard />
+      {STATIC_MODE && !published && (
         <p className="muted" data-testid="download-static-note">
           {t.download.staticNote}
         </p>

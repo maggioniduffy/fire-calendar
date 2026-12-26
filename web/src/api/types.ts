@@ -39,6 +39,38 @@ export interface ExportRequest extends CalendarRequest {
   kind?: "calendar" | "cells" | "detections";
 }
 
+/** Body of POST /rain: exactly one of `area` or `preset` (`region` in static mode). */
+export type RainRequest = Pick<CalendarRequest, "area" | "preset" | "region">;
+
+export interface RainIndex {
+  /** One per month of `period`; null = no value. */
+  values: (number | null)[];
+  /** Per calendar month, January first. */
+  arid: boolean[];
+  no_spi: (string | null)[];
+}
+
+/** POST /rain and `rain/{id}.json`: monthly rainfall and SPI of an area over the whole rainfall period. */
+export interface RainPayload {
+  meta: {
+    source: string;
+    license: string;
+    doi: string;
+    url: string;
+    units: string;
+    /** "1991-2020" */
+    reference: string;
+    note_es: string;
+    note_en: string;
+  };
+  n_cells: number;
+  /** "YYYY-MM" */
+  period: { start: string; end: string };
+  mm: (number | null)[];
+  spi3: RainIndex;
+  spi6: RainIndex;
+}
+
 /** Body of POST /cells and /detections: exactly one month, range, or month/year season. */
 export interface CellsRequest extends CalendarRequest {
   /** Single month "YYYY-MM". */

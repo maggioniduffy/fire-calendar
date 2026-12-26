@@ -64,7 +64,7 @@ test("CSV export: header and plotted rows", async ({ page }) => {
   };
 
   const monthly = (await downloadCsv("monthly")).trimEnd().split("\r\n");
-  expect(monthly[0]).toBe("month,harmonized,status,band_lo,band_hi,modis_reported,viirs_reported");
+  expect(monthly[0]).toBe("month,harmonized,status,band_lo,band_hi,band_verified,modis_reported,viirs_reported");
   expect(monthly).toHaveLength(cal.months.length + 1);
   const first = cal.months[0];
   expect(monthly[1].startsWith(`${first.year}-${String(first.month).padStart(2, "0")},${first.viirs_eq},${first.viirs_eq_status},`)).toBe(true);

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DeckGL, Layer, PathLayer, PolygonLayer, ScatterplotLayer, WebMercatorViewport, type DeckGLRef, type PickingInfo } from "deck.gl";
+import { Layer, WebMercatorViewport, type PickingInfo } from "@deck.gl/core";
+import { PathLayer, PolygonLayer, ScatterplotLayer } from "@deck.gl/layers";
+import { DeckGL, type DeckGLRef } from "@deck.gl/react";
 import { Map as BaseMap } from "react-map-gl/maplibre";
 import { setWorkerUrl } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";

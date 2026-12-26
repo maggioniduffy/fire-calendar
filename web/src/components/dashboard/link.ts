@@ -46,3 +46,28 @@ export function bandPath(upper: { x: number; y: number }[], lower: { x: number; 
   const f = (p: { x: number; y: number }) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
   return `M${upper.map(f).join("L")}L${[...lower].reverse().map(f).join("L")}Z`;
 }
+
+/**
+ * One closed polygon per run of consecutive points; a null breaks the band, so a month without a band is never
+ * bridged. A single month has no width as a polygon: it is drawn `minWidth` wide around its point.
+ */
+export function bandPaths(points: ({ x: number; hi: number; lo: number } | null)[], minWidth = 3): string[] {
+  const runs: { x: number; hi: number; lo: number }[][] = [];
+  let open = false;
+  for (const p of points) {
+    if (!p) open = false;
+    else {
+      if (!open) runs.push([]);
+      runs[runs.length - 1].push(p);
+      open = true;
+    }
+  }
+  return runs.map((run) => {
+    const [p] = run;
+    const pts = run.length > 1 ? run : [{ ...p, x: p.x - minWidth / 2 }, { ...p, x: p.x + minWidth / 2 }];
+    return bandPath(
+      pts.map((q) => ({ x: q.x, y: q.hi })),
+      pts.map((q) => ({ x: q.x, y: q.lo })),
+    );
+  });
+}
