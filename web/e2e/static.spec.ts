@@ -276,3 +276,18 @@ test("static mode: rain/{id}.json is read once per area and follows the area", a
     expect(r.violations.map((v) => v.id)).toEqual([]);
   }
 });
+
+test("a shared link has a title, a description and a 1200 x 630 image that is published", async ({ page }) => {
+  await open(page);
+  const meta = (name: string) => page.locator(`meta[property="${name}"]`).getAttribute("content");
+  expect(await meta("og:title")).toContain("Calendario de fuego");
+  expect(await meta("og:description")).toContain("no es un sistema de alerta");
+  const image = new URL((await meta("og:image"))!);
+  expect(image.protocol).toBe("https:");
+  const res = await page.request.get(image.pathname);
+  expect(res.headers()["content-type"]).toBe("image/png");
+  const png = await res.body();
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([Number(await meta("og:image:width")), Number(await meta("og:image:height"))]);
+  // Chat apps drop large previews.
+  expect(png.length).toBeLessThan(300_000);
+});

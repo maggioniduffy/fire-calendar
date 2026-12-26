@@ -172,3 +172,4 @@ All of it was done on 2026-12-25 (SA8.1 to SA8.8 and SA8.3b). Still open:
   with a check before publishing.
 - 2026-12-26: SA8.9 done. Compare tab with maps per area and the province ranking; the left panel and the calendar close
   completely; the page no longer scrolls below the panels. Not deployed.
+- 2026-12-26: sharing image (`og-image.png`) and Open Graph tags; four review fixes of PR 20.

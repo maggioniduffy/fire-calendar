@@ -272,6 +272,12 @@ thousands, in both languages. Google Fonts in
   invalid or missing values fall back to the default. Narrow screens ignore a stored closed state.
 - On wide screens the page itself never scrolls; only the panels do.
 
+## Shared link
+
+- `web/public/og-image.png` (1200 × 630, under 300 KB): title, one line of what it is and the real calendar of Córdoba
+  in the dark theme, with source, period and series. In Spanish: a link has one image for both languages.
+- It is a fixed picture. Redraw it from a static export with `node scripts/og-image.mjs <export folder>` (from `web/`).
+
 ## Narrow screens
 
 On screens up to 800 px the header is in the flow (title left-aligned beside the flame, 12 px, one line at 390 px) and the left panel is a drawer. The cards stack below the map and
