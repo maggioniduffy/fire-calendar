@@ -67,6 +67,10 @@ test("tabs switch between map and dashboard with the keyboard", async ({ page })
   await expect(dash).toHaveAttribute("aria-selected", "true");
   await expect(dash).toBeFocused();
   await expect(page.getByTestId("map")).toBeHidden();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Comparar" })).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(dash).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await expect(map).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("map")).toBeVisible();
@@ -169,6 +173,36 @@ test.describe("calendar strip resizer", () => {
     expect(await now()).toBe(Number(await handle(page).getAttribute("aria-valuemax")));
     await page.keyboard.press("Enter");
     expect(await now()).toBe(Number(await handle(page).getAttribute("aria-valuemin")));
+  });
+
+  test("dragging it to the bottom closes the calendar for good; dragging, Enter or double click bring it back", async ({ page }) => {
+    const center = async () => (await page.getByTestId("center").boundingBox())!.height;
+    const before = await center();
+    const dragTo = async (dy: number) => {
+      const box = (await handle(page).boundingBox())!;
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + dy, { steps: 6 });
+      await page.mouse.up();
+    };
+    await dragTo(400);
+    await expect(strip(page)).toBeHidden();
+    expect(await center()).toBeGreaterThan(before + 200);
+    expect((await handle(page).boundingBox())!.y).toBeLessThan(900 - 12);
+    await page.reload();
+    await expect(page.getByTestId("data-status")).toHaveAttribute("data-state", "ready");
+    await expect(strip(page)).toBeHidden();
+    await dragTo(-200);
+    await expect(strip(page)).toBeVisible();
+    await handle(page).dblclick();
+    await expect(strip(page)).toBeHidden();
+    await handle(page).press("Enter");
+    await expect(strip(page)).toBeVisible();
+    // A panel closed on a wide screen is still there on a phone, which has no handles.
+    await handle(page).press("Home");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(strip(page)).toBeVisible();
   });
 
   test("the height survives a reload", async ({ page }) => {

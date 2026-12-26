@@ -40,7 +40,8 @@ All of it was done on 2026-12-25 (SA8.1 to SA8.8 and SA8.3b). Still open:
 
 - LightGBM CVE-2026-92786 has no fixed version (no exposure here: the code loads no model files).
 - First run with the publish check (2026-12-26): deployed, but CHIRPS stopped answering after 74 files and rainfall went
-  live only to 1997-02. Fixed with a committed history (`backend/reference/rain`) and a rule on its end; to be redeployed.
+  live only to 1997-02. Fixed with a committed history (`backend/reference/rain`) and a rule on its end; redeployed the same day
+  (live rainfall 1991-01 to 2026-11).
 - Burned area is a committed table: each new month needs `firecal burned append` with an Earthdata login.
 - The frozen NOAA-20 to MODIS factor over-predicts August and September (`reports/08/SA8.4.md`).
 
@@ -169,3 +170,5 @@ All of it was done on 2026-12-25 (SA8.1 to SA8.8 and SA8.3b). Still open:
 - 2026-12-25: phase 8. Validated bands per province and department, CHIRPS rainfall and SPI-3, burned area, comparison
   and ranking of areas, hot-spot CSV and card in the published version, 2026 season and trend reports, monthly refresh
   with a check before publishing.
+- 2026-12-26: SA8.9 done. Compare tab with maps per area and the province ranking; the left panel and the calendar close
+  completely; the page no longer scrolls below the panels. Not deployed.

@@ -62,14 +62,14 @@ function ValueAxis({ ticks, y, width, right }: { ticks: number[]; y: (v: number)
   );
 }
 
-const useValueText = (unit: Unit) => {
+export const useValueText = (unit: Unit) => {
   const { lang } = usePrefs();
   const t = useT();
   const digits = unit === "km2" ? 2 : 0;
   return (v: number | null) => (v === null ? t.areas.compare.noData : new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: "always" }).format(v));
 };
 
-function useSourceLine(areas: ComparedArea[], scale: ApiScale): SourceLine {
+export function useSourceLine(areas: ComparedArea[], scale: ApiScale): SourceLine {
   const t = useT();
   const meta = areas[0].cal.meta;
   const name = t.dashboard.seriesNames[scale];

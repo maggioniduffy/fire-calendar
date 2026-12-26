@@ -107,7 +107,9 @@ test.describe("1280x800 settings gear clearance", () => {
     const box = (await resizer.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 1000, { steps: 8 });
+    // To 90 px, under the minimum but not far enough to close the calendar.
+    const height = (await page.getByTestId("calendar-strip").boundingBox())!.height;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + height - 90, { steps: 8 });
     await page.mouse.up();
     await expect(page.getByTestId("calendar-strip")).toHaveCSS("height", "120px");
     const wrap = page.locator(".cal-wrap");

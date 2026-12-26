@@ -38,10 +38,10 @@ row of the center card. No section navigation.
 
 ### Main column
 
-- **Head row** of the center card, one row that wraps: the Map / Dashboard tabs on the left; the month stepper
+- **Head row** of the center card, one row that wraps: the Map / Dashboard / Compare tabs on the left; the month stepper
   (previous, month "2026-11" in mono, next; drawn chevrons; disabled at both ends; the full month name is in its
   accessible name); the settings gear at the far right. When the card is too narrow (phones) the stepper takes a
-  second line; tabs and gear stay on the first. The stepper is shared by both tabs, and stepping returns the map to
+  second line; tabs and gear stay on the first. The stepper is shared by all tabs, and stepping returns the map to
   single-month mode. It always shows the chosen month; a range or season is named by the map card.
 - **Map:** card with flex 1 and a 400 px minimum height; monochrome base map with the slate relief
   (`--relief-0..3`) and `--water`; hot spots as `--accent` marks with a `--casing` outline. Top right, an overlay
@@ -98,7 +98,7 @@ The design speaks first: labels, legends and marks say what they can, and a sent
 
 ### Dashboard tab
 
-The center card has two tabs, **Map** and **Dashboard** (decided 2026-11-15; the original wireframe had none). The
+The center card has three tabs: **Map**, **Dashboard** (2026-11-15) and **Compare** (2026-12-26, below). The
 Dashboard shows the selected area as a grid of chart cards on `--raised`, built only from the `/calendar` and
 `/stats` payloads:
 
@@ -141,7 +141,7 @@ Association only: nothing says or suggests that rain, or its lack, caused fires.
 
 ### Compare areas and province ranking
 
-Two parts at the end of the Dashboard tab, after its source line, in the chart-card style (SA8.6). They use the
+The **Compare** tab, in the chart-card style (SA8.6; until 2026-12-26 at the end of the Dashboard). Its two parts use the
 published province and department files, so the local API app shows one sentence saying they are not available. They
 request data only once within 300 px of the viewport, at most 6 files at a time, cached; leaving the tab aborts.
 
@@ -151,8 +151,12 @@ request data only once within 300 px of the viewport, at most 6 files at a time,
   dashed = estimated, hollow point = provisional. Yearly: one line per area over complete years; an incomplete year is
   a separate hollow mark on a shaded column, never joined as a total. An area is told apart by marker shape (circle,
   square, triangle) and colour, always with its name beside it. Both charts have `CSV` / `PNG`.
+- **Maps:** the first card, one small map per area for the map's month, range or season: outline, the 0.1° cells of
+  the Map tab in the accent ramp on one scale shared by all, the area's total in the chosen unit and a scale bar (each
+  area is fitted to its box, so the bars differ). Side by side, or stacked when a map would be under 200 px wide. No
+  base map, so `PNG` holds the whole drawing; `CSV` lists the cells.
 - **URL:** `compare=id,id`, `area=<current area>` next to it and `unit=km2`; unknown ids are ignored; adding,
-  removing and the unit push a history entry. A link with `compare` opens on the Dashboard. Without these parameters
+  removing and the unit push a history entry. A link with `compare` opens on the Compare tab. Without these parameters
   nothing changes.
 - **Province ranking:** the 24 provinces for the chosen month or its year (switch): hot spots, per 1,000 km² (default
   order, descending) and "× mediana", the value over the province's own median (the app's baseline: complete years
@@ -257,14 +261,15 @@ thousands, in both languages. Google Fonts in
 
 ## Drag handles
 
-- There are handles for the left panel width, the card row height and the timeline height, placed in the 8 px gaps
-  between regions.
-- Dragging below the panel's minimum collapses it to 0: the panel is hidden (`hidden`, out of the tab order) and
-  the map takes the space. The handle stays on the edge so it can be dragged back.
-- Keyboard: arrows resize (16 px), Home collapses, End maximizes, Enter or double click resets the default size.
-  `aria-valuemin` is 0 and `aria-valuenow` is 0 when collapsed. The map keeps at least 320 × 200 px.
-- Sizes and collapsed state are stored in `localStorage` (`panel-sizes`); invalid or missing keys fall back to the
-  default.
+- Two handles: the right edge of the left panel and the top edge of the calendar, in the gaps between regions.
+- Dragging below half of the panel's minimum (240 px and 120 px) closes it: the panel leaves the page and the tab
+  order, and the center card takes the space. The handle stays on the edge and brings the panel back.
+- Keyboard: arrows resize (16 px and 24 px), stopping at the minimum before closing; Page Up / Page Down take bigger
+  steps; Home closes, End maximizes. Enter or double click closes the panel, or opens it at its last size.
+  `aria-valuemin` is 0 and `aria-valuenow` is 0 when closed.
+- Each size is stored in `localStorage` (`fire-calendar:left-width`, `fire-calendar:calendar-height`; 0 is closed);
+  invalid or missing values fall back to the default. Narrow screens ignore a stored closed state.
+- On wide screens the page itself never scrolls; only the panels do.
 
 ## Narrow screens
 

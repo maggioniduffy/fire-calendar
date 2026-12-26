@@ -96,6 +96,7 @@ const es = {
     label: "Vista",
     map: "Mapa",
     dashboard: "Tablero",
+    compare: "Comparar",
   },
   map: {
     rangeLabel: "{start} – {end} · {n} meses",

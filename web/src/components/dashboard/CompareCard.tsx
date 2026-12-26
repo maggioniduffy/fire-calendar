@@ -9,6 +9,7 @@ import { apiScale } from "../../state/selection";
 import { useSelection } from "../../state/SelectionContext";
 import { AreaPicker } from "./AreaPicker";
 import { NotesBody, NotesButton } from "../Notes";
+import { CompareMaps } from "./CompareMaps";
 import { CompareMonthly, CompareYearly, Marker, type ComparedArea } from "./CompareCharts";
 
 const UNITS: readonly Unit[] = ["count", "km2"];
@@ -140,6 +141,7 @@ export function CompareCard() {
       </section>
       {extra.length > 0 && loaded.length > 0 && calendars.pending === 0 && (
         <div className="dash-grid areas-grid">
+          <CompareMaps areas={loaded} scale={scale} unit={params.unit} />
           <CompareMonthly areas={loaded} scale={scale} unit={params.unit} />
           <CompareYearly areas={loaded} scale={scale} unit={params.unit} />
         </div>

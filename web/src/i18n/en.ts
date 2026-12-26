@@ -97,6 +97,7 @@ const en: Messages = {
     label: "View",
     map: "Map",
     dashboard: "Dashboard",
+    compare: "Compare",
   },
   map: {
     rangeLabel: "{start} – {end} · {n} months",

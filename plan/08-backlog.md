@@ -17,6 +17,7 @@ reviews and verifies; Sonnet builds and tests; Haiku does long runs, research an
 | SA8.6 | Compare areas, trends and province ranking | Sonnet | e2e; trend method fixed here first — **done 2026-12-25**: no trend detected, so the site shows none and says so; comparison and ranking only in the published version |
 | SA8.7 | Burned area (MCD64A1) next to the hot spots | Haiku runs, Sonnet codes | e2e; source and period shown — **done 2026-12-25**: committed table to 2026-10; new months need `firecal burned append` with an Earthdata login |
 | SA8.8 | Hot-spot CSV and shareable card in the published version | Sonnet | e2e in static mode — **done 2026-12-25** |
+| SA8.9 | Compare tab (maps, months, years, ranking), panels that close completely, no empty page scroll | Opus | vitest + e2e at 1440 and 390 px — **done 2026-12-26** |
 
 ## SA8.2 design
 

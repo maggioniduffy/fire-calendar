@@ -5,22 +5,23 @@ import { MonthStepper } from "./components/MonthStepper";
 import { LeftPanel } from "./components/LeftPanel";
 import { Inspector } from "./components/Inspector";
 import { CalendarStrip } from "./components/CalendarStrip";
-import { PanelResizer, usePanelWidth } from "./components/PanelResizer";
-import { StripResizer, useStripHeight } from "./components/StripResizer";
-import { DashboardTab } from "./components/dashboard/DashboardTab";
+import { Resizer } from "./components/Resizer";
+import { CompareTab } from "./components/dashboard/CompareTab";
+import { Dashboard } from "./components/dashboard/Dashboard";
+import { CALENDAR, LEFT, usePanelSize } from "./state/panelSize";
 import { useT } from "./state/prefs";
 import { RainProvider } from "./state/RainContext";
 
 const MapView = lazy(() => import("./components/MapView"));
 
-type Tab = "map" | "dashboard";
-const tabs: readonly Tab[] = ["map", "dashboard"];
+type Tab = "map" | "dashboard" | "compare";
+const tabs: readonly Tab[] = ["map", "dashboard", "compare"];
 
 export function App() {
   const t = useT();
-  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).has("compare") ? "dashboard" : "map"));
-  const { height, setHeight } = useStripHeight();
-  const { width, setWidth } = usePanelWidth();
+  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).has("compare") ? "compare" : "map"));
+  const calendar = usePanelSize(CALENDAR);
+  const left = usePanelSize(LEFT);
 
   useEffect(() => {
     document.title = `${t.app.title} · ${t.app.event}`;
@@ -28,10 +29,15 @@ export function App() {
 
   return (
     <RainProvider>
-      <div className="shell" style={{ "--cal-h": `${height}px`, "--left-w": `${width}px` } as CSSProperties}>
+      <div
+        className="shell"
+        data-left={left.size ? "open" : "closed"}
+        data-calendar={!calendar.size ? "closed" : calendar.size <= CALENDAR.min ? "compact" : "open"}
+        style={{ "--cal-h": `${calendar.size}px`, "--left-w": `${left.size}px` } as CSSProperties}
+      >
         <HoverHeader />
         <LeftPanel />
-        <PanelResizer width={width} onChange={setWidth} />
+        <Resizer panel={left} side="left" label={t.panel.resize} />
         <main className="center card" data-testid="center" data-tab={tab}>
           <div className="center-head">
             <div className="tabs" role="tablist" aria-label={t.tabs.label}>
@@ -47,7 +53,7 @@ export function App() {
                   onClick={() => setTab(id)}
                   onKeyDown={(e) => {
                     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-                    const next = tabs[(tabs.indexOf(id) + 1) % tabs.length];
+                    const next = tabs[(tabs.indexOf(id) + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
                     setTab(next);
                     document.getElementById(`tab-${next}`)?.focus();
                   }}
@@ -71,11 +77,14 @@ export function App() {
             aria-labelledby="tab-dashboard"
             hidden={tab !== "dashboard"}
           >
-            <DashboardTab />
+            <Dashboard />
+          </div>
+          <div className="tab-panel dashboard" role="tabpanel" id="panel-compare" aria-labelledby="tab-compare" hidden={tab !== "compare"}>
+            <CompareTab />
           </div>
         </main>
         <Inspector />
-        <StripResizer height={height} onChange={setHeight} />
+        <Resizer panel={calendar} side="bottom" label={t.calendar.resize} />
         <CalendarStrip />
       </div>
     </RainProvider>

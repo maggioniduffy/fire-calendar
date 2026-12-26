@@ -124,6 +124,14 @@ dd {
   grid-area: grip;
 }
 
+/* A closed panel leaves the page (and the tab order); its handle stays on the edge. Phones have no handles. */
+@media (min-width: 801px) {
+  .shell[data-left="closed"] > .left,
+  .shell[data-calendar="closed"] > .calendar {
+    display: none;
+  }
+}
+
 /* Drag handle above the calendar strip (a thin bar with a grip; the row gap is its breathing room). */
 .strip-resizer {
   height: 12px;
@@ -532,7 +540,7 @@ select {
 }
 
 /* Too narrow for one line: the month goes below, tabs and gear stay together. */
-@container (max-width: 372px) {
+@container (max-width: 470px) {
   .month-stepper {
     order: 1;
     flex-basis: 100%;
@@ -549,6 +557,8 @@ select {
 }
 
 .tab-panel {
+  /* Contains the visually hidden texts: without it they stretch the whole page below the panels. */
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
