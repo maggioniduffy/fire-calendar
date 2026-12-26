@@ -55,8 +55,8 @@
   align-items: stretch;
 }
 
-/* At the user's minimum strip height, preserve the heatmap's fallback scroll range. */
-.shell:has(.strip-resizer[data-compact="true"]) .cal-grid {
+/* At the minimum strip height, preserve the heatmap's fallback scroll range. */
+.shell[data-calendar="compact"] .cal-grid {
   flex: 0 0 auto;
   min-height: 120px;
 }

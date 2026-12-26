@@ -11,6 +11,5 @@ test("API mode: compare and ranking say they are not available, with no extra re
   await page.getByTestId("ranking").scrollIntoViewIfNeeded();
   await expect(page.getByTestId("ranking-unavailable")).toContainText("La aplicación local (API) no los ofrece");
   await expect(page.getByTestId("compare-trend")).toContainText("tendencia");
-  await expect(page.getByTestId("chart-anomaly")).toBeVisible();
   expect(api.requests.filter((r) => r.path === "/calendar")).toHaveLength(1);
 });

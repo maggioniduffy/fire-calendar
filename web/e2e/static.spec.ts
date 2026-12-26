@@ -128,6 +128,7 @@ test("left panel (selects and note) has no horizontal crop at the minimum width,
   await open(page);
   await page.getByTestId("panel-resizer").focus();
   await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowRight"); // closed, then the minimum width
   const noOverflow = () =>
     page.getByTestId("left-panel").evaluate((el) => {
       const box = el.getBoundingClientRect();

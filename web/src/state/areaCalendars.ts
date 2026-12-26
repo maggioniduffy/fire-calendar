@@ -92,7 +92,7 @@ export function useAreaCalendars(ids: readonly string[], scale: ApiScale, active
 
 /**
  * True once the element comes within 300 px of being seen, and false again when its tab is hidden.
- * The Dashboard scrolls by itself on wide screens and with the page on narrow ones.
+ * The tab scrolls by itself on wide screens and with the page on narrow ones.
  */
 export function useNear(): [(el: HTMLElement | null) => void, boolean] {
   const [el, setEl] = useState<HTMLElement | null>(null);

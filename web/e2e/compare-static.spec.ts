@@ -55,7 +55,7 @@ async function open(page: Page, query = "") {
   await page.goto(`/${query}`);
   await expect(page.getByTestId("data-status")).toHaveAttribute("data-state", "ready");
 }
-const dashboard = (page: Page) => page.getByRole("tab", { name: "Tablero" }).click();
+const compareTab = (page: Page) => page.getByRole("tab", { name: "Comparar" }).click();
 const rowIds = (page: Page) => page.locator('[data-testid="ranking-table"] tbody tr').evaluateAll((rows) => rows.map((r) => r.getAttribute("data-id")));
 
 async function addArea(page: Page, text: string) {
@@ -63,12 +63,11 @@ async function addArea(page: Page, text: string) {
   await page.getByTestId("compare-search").press("Enter");
 }
 
-test("the ranking loads only near the viewport, at most 6 at a time, and names what failed", async ({ page }) => {
+test("the ranking loads only once its tab is open, at most 6 at a time, and names what failed", async ({ page }) => {
   const log = await mock(page);
   await open(page);
   expect(log.calendars).toEqual(["p-cordoba"]);
-  await dashboard(page);
-  await expect(page.getByTestId("chart-monthly")).toBeVisible();
+  await compareTab(page);
   await page.getByTestId("ranking").scrollIntoViewIfNeeded();
   await expect(page.getByTestId("ranking-table")).toBeVisible();
   expect(log.most).toBeLessThanOrEqual(6);
@@ -102,14 +101,13 @@ test("the ranking loads only near the viewport, at most 6 at a time, and names w
 test("choosing a province in the ranking selects it and the page stays put", async ({ page }) => {
   await mock(page);
   await open(page);
-  await dashboard(page);
+  await compareTab(page);
   await page.getByTestId("ranking").scrollIntoViewIfNeeded();
   const table = page.getByTestId("ranking-table");
   await expect(table.locator("tr.is-current")).toHaveAttribute("data-id", "p-cordoba");
   const button = table.getByRole("button", { name: "San Luis (SYNTHETIC)" });
   await button.scrollIntoViewIfNeeded();
   const before = (await button.boundingBox())!.y;
-  // The fixtures have no statistics for the made-up province, so the charts above answer with their error line.
   await button.press("Enter");
   await expect(table.locator("tr.is-current")).toHaveAttribute("data-id", "p-san-luis");
   await expect(page.getByTestId("area-province")).toHaveValue("p-san-luis");
@@ -127,7 +125,7 @@ test("year view: a partial year is summed but not compared, and says so", async 
     return route.fulfill({ json: cal });
   });
   await open(page);
-  await dashboard(page);
+  await compareTab(page);
   await page.getByTestId("ranking").scrollIntoViewIfNeeded();
   await page.getByTestId("ranking-year").click();
   await expect(page.getByTestId("ranking-partial")).toContainText("2014 tiene 11 de 12 meses");
@@ -137,7 +135,7 @@ test("year view: a partial year is summed but not compared, and says so", async 
 test("compare: keyboard search, URL, back button and unit", async ({ page }) => {
   await mock(page);
   await open(page);
-  await dashboard(page);
+  await compareTab(page);
   await page.getByTestId("compare").scrollIntoViewIfNeeded();
   await expect(page.getByTestId("compare-trend")).toContainText("no prueba que no haya cambios");
   await expect(page.getByTestId("chart-compare-monthly")).toHaveCount(0);
@@ -177,7 +175,7 @@ test("compare: keyboard search, URL, back button and unit", async ({ page }) => 
 test("a comparison link opens on it, ignores invalid ids and offers CSV", async ({ page }) => {
   const log = await mock(page);
   await open(page, "?compare=nope,d-cordoba-sur&area=d-cordoba-norte&month=2013-05");
-  await expect(page.getByRole("tab", { name: "Tablero" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Comparar" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("area-name")).toHaveText("Norte (SYNTHETIC)");
   await page.getByTestId("compare").scrollIntoViewIfNeeded();
   await expect(page.locator(".cmp-chips li")).toHaveCount(2);
@@ -193,10 +191,48 @@ test("a comparison link opens on it, ignores invalid ids and offers CSV", async 
   await expect(page).toHaveURL(/area=p-cordoba/);
 });
 
+test("maps: one per area for the map's period, on one colour scale, with CSV", async ({ page }) => {
+  await mock(page);
+  await open(page, "?compare=d-cordoba-sur&area=d-cordoba-norte&month=2013-05");
+  const map = (id: string) => page.getByTestId(`compare-map-${id}`);
+  await expect(page.locator("#dash-compare-maps-title")).toHaveText("Mapas · 2013-05");
+  await expect(map("d-cordoba-norte")).toContainText("Norte (SYNTHETIC)");
+  await expect(map("d-cordoba-sur")).toContainText(/[\d.]+ focos/);
+  // Side by side, and every cell inside its own map.
+  const [a, b] = [(await map("d-cordoba-norte").boundingBox())!, (await map("d-cordoba-sur").boundingBox())!];
+  expect(a.x + a.width).toBeLessThanOrEqual(b.x + 1);
+  expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+  const cells = Number(await map("d-cordoba-norte").getAttribute("data-cells")) + Number(await map("d-cordoba-sur").getAttribute("data-cells"));
+  expect(cells).toBeGreaterThan(0);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("chart-compare-maps-csv").click()]);
+  const rows = readFileSync(await download.path(), "utf8").trim().split(/\r?\n/);
+  expect(rows).toHaveLength(cells + 1);
+  expect(rows[1]).toMatch(/^2013-05,d-cordoba-/);
+  // The totals follow the unit; the month follows the stepper.
+  await page.getByTestId("compare-unit-km2").click();
+  await expect(map("d-cordoba-sur")).toContainText("por 1.000 km²");
+  await page.getByTestId("month-next").click();
+  await expect(page.locator("#dash-compare-maps-title")).toHaveText("Mapas · 2013-06");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await map("d-cordoba-sur").boundingBox())!.y - (await map("d-cordoba-norte").boundingBox())!.y).toBeGreaterThan(200);
+});
+
+test("the page itself never scrolls on a wide screen, in any tab", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mock(page);
+  await open(page, "?compare=p-san-luis");
+  await page.getByTestId("ranking").scrollIntoViewIfNeeded();
+  await expect(page.getByTestId("ranking-table")).toBeVisible();
+  for (const name of ["Comparar", "Tablero", "Mapa"]) {
+    await page.getByRole("tab", { name }).click();
+    expect(await page.evaluate(() => document.scrollingElement!.scrollHeight - window.innerHeight), name).toBeLessThanOrEqual(0);
+  }
+});
+
 test("an old URL is left as it was", async ({ page }) => {
   await mock(page);
   await open(page, "?month=2013-05");
-  await dashboard(page);
+  await compareTab(page);
   await page.getByTestId("ranking").scrollIntoViewIfNeeded();
   await expect(page.getByTestId("ranking-table")).toBeVisible();
   expect(new URL(page.url()).search).toBe("?month=2013-05");
@@ -215,7 +251,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByTestId("ranking-table")).toBeVisible();
       await page.getByTestId("compare-unit-km2").focus();
       expect(await page.evaluate(() => document.scrollingElement!.scrollWidth > window.innerWidth)).toBe(false);
-      const sideways = await page.locator(".dashboard").evaluate((el) => el.scrollWidth > el.clientWidth);
+      const sideways = await page.locator("#panel-compare").evaluate((el) => el.scrollWidth > el.clientWidth);
       expect(sideways).toBe(false);
       const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
       expect(r.violations.map((v) => ({ id: v.id, nodes: v.nodes.slice(0, 3).map((n) => n.target.join(" ")) }))).toEqual([]);

@@ -258,7 +258,7 @@ test.describe("phone", () => {
     await open(page);
     await page.getByRole("tab", { name: "Tablero" }).click();
     await expect(page.getByTestId("chart-anomaly")).toBeVisible();
-    const sizes = await page.locator(".dashboard").evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+    const sizes = await page.locator("#panel-dashboard").evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
     expect(sizes.scroll).toBeLessThanOrEqual(sizes.client + 1);
   });
 });
@@ -291,9 +291,10 @@ test("U5: the three series share one row, not truncated, at 260 and 240 px in bo
   for (const lang of ["lang-es", "lang-en"] as const) {
     await setPreference(page, lang);
     await page.getByTestId("panel-resizer").focus();
-    await page.keyboard.press("Enter"); // default width
+    await page.keyboard.press("End");
     await check();
     await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowRight"); // minimum width
     await check();
   }
 });

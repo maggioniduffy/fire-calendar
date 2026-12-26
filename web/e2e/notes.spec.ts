@@ -12,6 +12,7 @@ test("explanations are hidden until their button is pressed", async ({ page }) =
     ["calendar-notes", "calendar-finding"],
     ["compare-notes", "compare-trend"],
   ]) {
+    if (button === "compare-notes") await page.getByRole("tab", { name: "Comparar" }).click();
     const b = page.getByTestId(button);
     await expect(page.getByTestId(note)).toBeHidden();
     await expect(b).toHaveAttribute("aria-expanded", "false");
@@ -22,8 +23,10 @@ test("explanations are hidden until their button is pressed", async ({ page }) =
     await expect(page.getByTestId(note)).toBeHidden();
   }
   // The buttons never make a panel scroll sideways.
-  for (const sel of [".dashboard", ".cal-side", ".inspector", ".left"])
+  for (const sel of ["#panel-compare", "#panel-dashboard", ".cal-side", ".inspector", ".left"]) {
+    if (sel === "#panel-dashboard") await page.getByRole("tab", { name: "Tablero" }).click();
     expect(await page.locator(sel).evaluate((e) => e.scrollWidth - e.clientWidth), sel).toBeLessThanOrEqual(0);
+  }
   const size = (await page.getByTestId("chart-monthly-notes").boundingBox())!;
   expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
 });
