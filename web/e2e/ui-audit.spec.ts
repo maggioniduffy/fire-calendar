@@ -328,7 +328,7 @@ test("estimated from another VIIRS satellite: its own note, also beside the repo
   await open(page);
   const note = page.getByTestId("estimated-note");
   await expect(page.getByTestId("fig-count")).toContainText("estimado");
-  await expect(note).toContainText("se usan NOAA-20 o NOAA-21");
+  await expect(note).toContainText("se usa NOAA-20 o NOAA-21");
   await expect(note).not.toContainText("a partir de MODIS");
 
   await page.getByTestId("series-reported").click();
@@ -338,7 +338,7 @@ test("estimated from another VIIRS satellite: its own note, also beside the repo
   const card = await box(page, "inspector");
   expect(flag.x + flag.width).toBeLessThanOrEqual(card.x + card.width - 15);
   await expect(page.getByTestId("fig-modis")).not.toContainText("estimado");
-  await expect(note).toContainText("se usan NOAA-20 o NOAA-21");
+  await expect(note).toContainText("se usa NOAA-20 o NOAA-21");
   await page.getByRole("tab", { name: "Tablero" }).click();
   await expect(page.getByTestId("chart-monthly")).toContainText(/VIIRS reportado [\d.,]+ \(estimado\)/);
 });

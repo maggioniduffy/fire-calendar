@@ -96,6 +96,12 @@ def freeze(table: RainTable, areas: dict[str, tuple[np.ndarray, np.ndarray]], ro
     empty = np.flatnonzero(~np.isfinite(table.values).any(axis=1))
     if len(empty):
         raise HistoryError(f"the table has no data in {month_key(_ym(table.first_index + int(empty[0])))}")
+    if (root / PROVENANCE).exists():
+        past = json.loads((root / PROVENANCE).read_text())["period"]["end"]
+        if _index(table.end) < _index(_parse(past)):
+            raise HistoryError(
+                f"the table ends in {month_key(table.end)}, before the committed history ({past})"
+            )
     columns = {cells_fingerprint(lat, lon): area_rain(table, lat, lon) for lat, lon in areas.values()}
     root.mkdir(parents=True, exist_ok=True)
     tmp = root / (TABLE + ".tmp")
@@ -136,12 +142,17 @@ def load(root: Path | None = None) -> RainHistory | None:
 
 
 def combine(history: RainHistory | None, table: RainTable | None) -> RainTable | ExtendedRain | None:
-    """A table that covers the whole history is used as it is; otherwise it only extends the history."""
-    if history is None:
+    """A table with data in every month of the history is used as it is; otherwise it only extends it.
+
+    Months after the history are cut at the first one without data: the announced end never hides a gap.
+    """
+    if history is None or table is None:
+        return table if history is None else ExtendedRain(history, None)
+    has_data = {table.first_index + int(k) for k in np.flatnonzero(np.isfinite(table.values).any(axis=1))}
+    last = _index(history.end)
+    while last + 1 in has_data:
+        last += 1
+    table = RainTable(table.start, table.values[: max(last - table.first_index + 1, 0)])
+    if has_data.issuperset(range(_index(history.start), _index(history.end) + 1)):
         return table
-    if table is not None:
-        if _index(table.start) <= _index(history.start) and _index(table.end) >= _index(history.end):
-            return table
-        if _index(table.end) <= _index(history.end):
-            table = None
-    return ExtendedRain(history, table)
+    return ExtendedRain(history, table if last > _index(history.end) else None)

@@ -43,7 +43,28 @@ def test_a_truncated_table_does_not_shorten_the_history(root):
 
 def test_a_full_table_or_no_history_leaves_the_table(root):
     t = full()
-    assert history.combine(history.load(root), t) is t and history.combine(None, t) is t
+    got = history.combine(history.load(root), t)
+    assert isinstance(got, RainTable) and got.start == t.start and np.array_equal(got.values, t.values)
+    assert history.combine(None, t) is t
+
+
+def test_a_gap_after_the_history_ends_the_series_there(root):
+    past, values = history.load(root), full().values
+    got = history.combine(past, RainTable((1994, 3), values[38:]))  # 1994-02 missing before the table
+    assert got.end == (1994, 1)
+    values[38] = np.nan  # 1994-03 missing inside it
+    for table in (RainTable((1994, 2), values[37:]), RainTable((1991, 1), values)):
+        got = history.combine(past, table)
+        assert got.end == (1994, 2)
+        assert service.payload_for_cells(got, LAT, LON) == service.payload_for_cells(full(38), LAT, LON)
+
+
+def test_a_gap_inside_the_history_is_filled_by_it(root):
+    t = full()
+    t.values[5] = np.nan
+    got = history.combine(history.load(root), t)
+    assert got.end == (1994, 4)
+    assert service.payload_for_cells(got, LAT, LON) == service.payload_for_cells(full(), LAT, LON)
 
 
 def test_unknown_area_and_changed_file_fail(root):
@@ -63,6 +84,12 @@ def test_freeze_needs_a_complete_table(tmp_path):
         history.freeze(t, {"p-a": (LAT, LON)}, tmp_path)
     with pytest.raises(history.HistoryError, match="1992-01"):
         history.freeze(RainTable((1992, 1), full().values), {"p-a": (LAT, LON)}, tmp_path)
+
+
+def test_freeze_does_not_shorten_the_history(root):
+    with pytest.raises(history.HistoryError, match="1991-12"):
+        history.freeze(full(12), {"p-a": (LAT, LON)}, root)
+    assert history.load(root).end == (1994, 1)
 
 
 @pytest.mark.parametrize(("args", "first"), [([], (1991, 1)), (["--after-history"], (2026, 12))])
