@@ -217,6 +217,38 @@ test("maps: one per area for the map's period, on one colour scale, with CSV", a
   await expect.poll(async () => (await map("d-cordoba-sur").boundingBox())!.y - (await map("d-cordoba-norte").boundingBox())!.y).toBeGreaterThan(200);
 });
 
+test("maps: the title names the period drawn while another loads, and a hidden tab asks for nothing", async ({ page }) => {
+  await mock(page);
+  const asked: string[] = [];
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/data\/cells\/[^/]+\/2013-06\.json/, async (route) => {
+    asked.push(route.request().url());
+    await held;
+    await route.fallback();
+  });
+  await open(page, "?compare=d-cordoba-sur&area=d-cordoba-norte&month=2013-05");
+  const title = page.locator("#dash-compare-maps-title");
+  const card = page.getByTestId("chart-compare-maps");
+  await expect(page.getByTestId("compare-maps-svg")).toBeVisible();
+  await page.getByTestId("month-next").click();
+  await expect(card).toHaveAttribute("aria-busy", "true");
+  await expect(title).toHaveText("Mapas · 2013-05");
+  release();
+  await expect(title).toHaveText("Mapas · 2013-06");
+  await expect(card).not.toHaveAttribute("aria-busy", "true");
+  expect(asked.length).toBeGreaterThan(0);
+  // From the Dashboard, a new month is not drawn on the hidden maps until the tab is back.
+  await page.getByRole("tab", { name: "Tablero" }).click();
+  await expect(card).toBeHidden();
+  await page.getByTestId("month-prev").click();
+  await expect(page.getByTestId("month-current")).toHaveText("2013-05");
+  await page.waitForTimeout(500);
+  await expect(title).toHaveText("Mapas · 2013-06");
+  await compareTab(page);
+  await expect(title).toHaveText("Mapas · 2013-05");
+});
+
 test("the page itself never scrolls on a wide screen, in any tab", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mock(page);

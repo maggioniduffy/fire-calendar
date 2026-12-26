@@ -62,21 +62,21 @@ export interface PanelSize {
 /** Size of one panel: fitted, remembered under its own key and fitted again when the window changes. */
 export function usePanelSize(limits: PanelLimits): PanelSize {
   const [size, setState] = useState(() => fitSize(readStored(limits.storageKey) ?? limits.initial(), limits));
-  const lastOpen = useRef(limits.initial());
-  useEffect(() => {
-    if (size) lastOpen.current = size;
-  }, [size]);
+  const openKey = `${limits.storageKey}:open`;
+  const lastOpen = useRef(readStored(openKey) || size || limits.initial());
   const setSize = useCallback(
     (value: number) => {
       const next = fitSize(value, limits);
       setState(next);
+      if (next) lastOpen.current = next;
       try {
+        if (next) window.localStorage.setItem(openKey, String(next));
         window.localStorage.setItem(limits.storageKey, String(next));
       } catch {
         // Storage can be unavailable (private mode); the size still applies in memory.
       }
     },
-    [limits],
+    [limits, openKey],
   );
   useEffect(() => {
     const onResize = () => setState((s) => fitSize(s, limits));

@@ -62,6 +62,13 @@ test("handle drags the left panel wider and narrower, within the limits", async 
   expect((await page.getByTestId("center").boundingBox())!.x).toBeLessThan(20);
   await drag(280);
   await expect(page.getByTestId("left-panel")).toBeVisible();
+  // Closed, reloaded and opened again: the size it had.
+  const width = await panelWidth(page);
+  await handle.press("Enter");
+  await page.reload();
+  await expect(page.getByTestId("left-panel")).toBeHidden();
+  await handle.press("Enter");
+  expect(await panelWidth(page)).toBe(width);
 });
 
 test("keyboard resizes the panel and the width is remembered", async ({ page }) => {

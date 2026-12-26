@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { fitArea, type LonLat } from "../../charts/area-map";
 import { format, formatNumber } from "../../i18n";
 import type { ApiScale } from "../../api/types";
-import { useAreaCells } from "../../state/areaCells";
+import { periodText, useAreaCells } from "../../state/areaCells";
 import { inUnit, perArea, type Unit } from "../../state/compare";
 import { usePrefs, useT } from "../../state/prefs";
 import { useSelection } from "../../state/SelectionContext";
@@ -20,22 +20,21 @@ const MIN_PANEL = 200;
 const opacity = (value: number, max: number) => 0.24 + 0.76 * (Math.log1p(value) / Math.log1p(max));
 
 /** One small map per area for the map's month, range or season, all on one colour scale. */
-export function CompareMaps({ areas, scale, unit }: { areas: ComparedArea[]; scale: ApiScale; unit: Unit }) {
+export function CompareMaps({ areas, scale, unit, active }: { areas: ComparedArea[]; scale: ApiScale; unit: Unit; active: boolean }) {
   const t = useT();
   const c = t.areas.compare;
   const { lang } = usePrefs();
   const { state } = useSelection();
   const ids = useMemo(() => areas.map((a) => a.id), [areas]);
-  const { data, loading, failed, retry } = useAreaCells(state, ids);
+  const { data, answered, loading, failed, retry } = useAreaCells(state, ids, active);
   const text = useValueText(unit);
   const source = useSourceLine(areas, scale);
   const max = useMemo(() => (data ?? []).reduce((m, d) => d.cells.reduce((n, x) => Math.max(n, x.value), m), 1), [data]);
-  const period = periodLabel(t, state.mapPeriod, state.month, lang);
+  const period = periodLabel(t, answered?.period ?? state.mapPeriod, answered ? answered.month : state.month, lang);
   const estimated = data?.some((d) => d.cells.some((x) => x.estimated));
-  const span = (d: { period: { start: string; end: string } }) => (d.period.start === d.period.end ? d.period.start : `${d.period.start}/${d.period.end}`);
   const csv = {
     header: ["period", "area_id", "area", "series", "cell_lat", "cell_lon", "hot_spots", "estimated"],
-    rows: (data ?? []).flatMap((d, i) => d.cells.map((x) => [span(d), areas[i].id, areas[i].label, scale, x.cell_lat, x.cell_lon, x.value, x.estimated])),
+    rows: (data ?? []).flatMap((d, i) => d.cells.map((x) => [periodText(d), areas[i].id, areas[i].label, scale, x.cell_lat, x.cell_lon, x.value, x.estimated])),
   };
   const totals = data?.map((d, i) => `${areas[i].label}: ${text(inUnit(d.total, unit, areas[i].areaKm2))}`).join("; ");
 
