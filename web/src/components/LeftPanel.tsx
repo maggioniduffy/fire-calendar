@@ -3,6 +3,7 @@ import { format, formatNumber, periodMonths } from "../i18n";
 import { STATIC_MODE } from "../api/client";
 import { getCatalog, staticClient } from "../api/staticData";
 import { provinceAtPoint } from "../state/regionPicker";
+import { NotesBody, NotesButton } from "./Notes";
 import { RegionPicker } from "./RegionPicker";
 import { useSelection } from "../state/SelectionContext";
 import {
@@ -11,6 +12,7 @@ import {
   validateCircle,
   type AreaError,
 } from "../state/selection";
+import { useNotes } from "../state/notes";
 import { usePrefs, useT } from "../state/prefs";
 import { SeriesSection } from "./SeriesSection";
 import { areaName } from "../state/areaName";
@@ -40,6 +42,7 @@ export function LeftPanel() {
   const { state, dispatch, data } = useSelection();
   const { area, draw } = state;
   const [open, setOpen] = useState(false);
+  const notes = useNotes();
   const [coordsOpen, setCoordsOpen] = useState(false);
   const [lat, setLat] = useState("");
   const [lon, setLon] = useState("");
@@ -297,6 +300,12 @@ export function LeftPanel() {
         <div className="data-status" data-testid="data-status" data-state={data.status} aria-live="polite">
           {data.status === "loading" && <p className="muted">{t.area.status.loading}</p>}
           {data.status === "error" && <p className="field-error">{t.area.status.error}</p>}
+        </div>
+        <div className="notes-head">
+          <span className="muted">{t.area.about}</span>
+          <NotesButton state={notes} of={t.area.about} testId="area-notes" />
+        </div>
+        <NotesBody state={notes}>
           {data.status === "ready" && (
             <>
               <p className="num" data-testid="data-cells">
@@ -309,12 +318,17 @@ export function LeftPanel() {
               <p className="muted">{format(t.shortSource, periodMonths(data.calendar.meta.period))}</p>
             </>
           )}
+          {STATIC_MODE && (
+            <p className="muted" data-testid="custom-area-note">
+              {t.area.customNote}
+            </p>
+          )}
           {boundaries && (
             <p className="muted" data-testid="boundaries-attribution">
               {format(t.area.status.boundaries, { attribution: boundaries.attribution, source: boundaries.source, license: boundaries.license })}
             </p>
           )}
-        </div>
+        </NotesBody>
       </div>
     </aside>
   );

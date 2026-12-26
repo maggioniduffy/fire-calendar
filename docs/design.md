@@ -33,7 +33,7 @@ row of the center card. No section navigation.
   minimum), inside a `--raised` container with 10 px radius; active button `--ctrl`.
 - **ENSO phase:** 2×2 segmented control (All / El Niño / La Niña / Neutral) that filters the active months.
 - **Period:** two 44 px mono buttons (2000, 2026).
-- At the bottom, in 12 px: cells and period, and the short source line ("NASA FIRMS, MODIS y VIIRS · 2000-11 a
+- At the bottom, "Sobre los datos" (notes): cells and period, and the short source line ("NASA FIRMS, MODIS y VIIRS · 2000-11 a
   2026-11", built from the data period).
 
 ### Main column
@@ -58,10 +58,10 @@ row of the center card. No section navigation.
     month and most active month (short month name) in 28 px rows, label left and mono value right, never breaking
     inside a unit and never leaving the "·" at the end of a line; a
     short source and period line that is always visible; a "Fuente y método" ("Source and method") disclosure (44 px
-    summary) with the full source text, source level, data period and calibration version; then the estimated (see "Estimated values"),
-    drift, early VIIRS-eq, reported and unverified-band notes, always outside the disclosure; downloads. When rainfall
+    summary) with the provisional, estimated (see "Estimated values"), drift, early VIIRS-eq, reported and unverified-band
+    notes, the full source text, source level, data period and calibration version; downloads. When rainfall
     is published, its rows follow the hot-spot figures (see "Rainfall").
-  - **Calendar** (`1.6 1 420px`): one sentence with the main finding on top; the year × month heatmap; and the
+  - **Calendar** (`1.6 1 420px`): one sentence with the main finding, among its notes; the year × month heatmap; and the
     chart of the series against the climatology: bars in `--text`, p25–p75 band in `--secondary` at 0.55 opacity
     and months above p90 in `--accent` with a `--casing` outline.
   - **Most active months** (`1 1 300px`): the count in mono `--text-muted` in the title; 48 px rows with dot, month
@@ -70,6 +70,18 @@ row of the center card. No section navigation.
   ENSO phase band per year (El Niño `--ctrl`, La Niña `--border`, Neutral `--bg`), `--accent` marks on the most
   active months and a 5 px `--accent` playhead. Play advances month by month through the map and the inspector.
   El Niño / La Niña / Neutral legend.
+
+### Explanations
+
+The design speaks first: labels, legends and marks say what they can, and a sentence stays only when it adds something.
+
+- Explanations are closed by default behind an "i" button (44 px target, 20 px icon, `aria-expanded`, filled with
+  `--ctrl` when open) in the header of each card, the Dashboard total, the calendar, the burned-area row and the left
+  panel. In the inspector they are inside "Fuente y método". There is no global setting for this.
+- Always in view, never behind a button: the short source and period of the figures (once under the Dashboard total for
+  the cards that share it), the marks "estimado", "provisorio", "sin verificar" and "deriva orbital", missing-data and
+  error messages, and the ENSO line "Asociación, no causa. Retrospectivo; no es un sistema de alerta."
+- Legends show the mark itself (dashed line, hollow point), so their labels do not describe it.
 
 ### Downloads and shareable card
 
@@ -90,8 +102,8 @@ The center card has two tabs, **Map** and **Dashboard** (decided 2026-11-15; the
 Dashboard shows the selected area as a grid of chart cards on `--raised`, built only from the `/calendar` and
 `/stats` payloads:
 
-- A headline total for the period (`key_figures.total`, no decimals), the cell count and, when it applies, the note that
-  VIIRS-eq / MODIS-eq months are estimated from another sensor or satellite.
+- A headline total for the period (`key_figures.total`, no decimals), the short source line and, when it applies, the number of
+  estimated months. Its notes hold the cell count, what "estimated" means and the full source text.
 - Harmonized monthly series with its uncertainty band (always labelled "unverified" for arbitrary areas) and the
   per-sensor reported series; estimated months are dashed. Total per year (partial years drawn lighter).
   Seasonality: the p10–p90 range (wide, light) and the "normal" band p25–p75 (narrower, on top; `--secondary` at 0.55
@@ -99,9 +111,9 @@ Dashboard shows the selected area as a grid of chart cards on `--raised`, built 
   outline. Monthly anomaly: value minus the median of that calendar month, diverging
   blue (below) / orange (above) around a neutral zero line.
 - Each card: title with compact `CSV` / `PNG` buttons on the same row (on `--surface`; their accessible names
-  include the chart title; the CSV holds exactly the plotted rows), one short localized source, period and series
-  line, a legend and a one-line readout of the hovered or selected month. The full source text appears once, at the
-  end of the Dashboard, and is written into every PNG.
+  include the chart title; the CSV holds exactly the plotted rows), a legend and a one-line readout of the hovered or
+  selected month. A card with its own source shows a short source and period line; the hot-spot cards repeat the shared
+  one among their notes. The full source text is written into every PNG.
 - Charts are linked: hovering a month highlights it in every chart; clicking sets `selection.month`, which the
   calendar uses too. Seasonality has no year of its own, so a click picks that month of the latest year.
 - Not shown, because no payload provides them yet: day/night split and FRP distribution. They stay hidden (see "Only
@@ -112,8 +124,8 @@ Dashboard shows the selected area as a grid of chart cards on `--raised`, built 
 Association only: nothing says or suggests that rain, or its lack, caused fires. The index is a "déficit de lluvia"
 ("rainfall deficit"), never "drought" in general.
 
-- **Inspector**, after the hot-spot figures (also in the Reported view): "Lluvia del mes" (mm) and "Lluvia en 3 meses
-  (SPI-3)" (signed, two decimals; the clipped ends read "≤ −3" and "≥ +3") as two rows, the class in words under
+- **Inspector**, after the hot-spot figures (also in the Reported view): "Lluvia" (mm) and "SPI-3 (3 meses)"
+  (signed, two decimals; the clipped ends read "≤ −3" and "≥ +3") as two rows, the class in words under
   them, then a muted note when one applies: unstable (arid calendar month), too rare to size (from ±2.5), no SPI-3 for
   that calendar month, or no rainfall data (saying where the rainfall ends for a newer month). Classes: at or below
   −1.5 much less rain than usual, up to −1 less, between −1 and 1 near usual, from 1 more, from 1.5 much more. Source,
@@ -156,8 +168,8 @@ MCD64A1 sits next to the hot spots, never on top of them or added to them (`/bur
 
 - **Inspector:** its own block above the downloads: one row, "Área quemada", with the km² of the chosen month and the
   median of that calendar month; a status line when the month is partial, has no value or has no data yet; a short
-  source, period and median-years line; and one sentence saying that it measures something else, misses small fires
-  and is not independent evidence.
+  source and period line; and, among its notes, the median years and one sentence saying that it misses small fires and
+  is not independent evidence.
 - **Dashboard:** one full-width card under the hot-spot charts, with its own axis: monthly bars over the same months as
   the hot spots, linked like the other charts, with CSV and PNG. Months above 10 % unmapped are drawn lighter; months
   without a value (above 50 % unmapped, or not published) have no bar and a mark under the axis, so they never look
@@ -185,7 +197,7 @@ Three cases, told apart by `estimateCase` (`web/src/state/monthStatus.ts`), each
   chart readout.
 - MODIS-eq from VIIRS (no complete MODIS month): own note.
 
-General texts (map legend, Dashboard total) say "another sensor or satellite".
+General texts (map legend, Dashboard total) say only "estimated".
 
 ## Surfaces
 

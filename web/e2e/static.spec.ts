@@ -34,6 +34,8 @@ test("default area is the manifest's province, read from /data and never from /a
   expect(requests).toContain(`/data/calendar/${PROVINCE}/viirs_eq.json`);
   expect(requests.filter((p) => p.startsWith("/api/"))).toEqual([]);
   // Custom areas are replaced by a note; boundary attribution comes from the manifest.
+  await expect(page.getByTestId("custom-area-note")).toBeHidden();
+  await page.getByTestId("area-notes").click();
   await expect(page.getByTestId("custom-area-note")).toBeVisible();
   await expect(page.getByTestId("area-coords")).toHaveCount(0);
   await expect(page.getByTestId("area-draw")).toHaveCount(0);

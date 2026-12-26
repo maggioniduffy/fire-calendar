@@ -134,13 +134,14 @@ for (const size of SIZES) {
       const details = page.getByTestId("source-details");
       await expect(details).not.toHaveAttribute("open", "");
       await expect(page.getByTestId("fig-source")).toBeHidden();
-      await expect(page.getByTestId("estimated-note")).toBeVisible();
-      await expect(page.getByTestId("band-note")).toBeVisible();
+      await expect(page.getByTestId("estimated-note")).toBeHidden();
       await expect(page.getByTestId("fig-count")).toHaveCSS("font-size", "28px");
       const summary = details.locator("summary");
       await expect(summary).toHaveText("Fuente y método");
       expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await summary.click();
+      await expect(page.getByTestId("estimated-note")).toBeVisible();
+      await expect(page.getByTestId("band-note")).toBeVisible();
       for (const id of ["fig-source", "fig-source-level", "fig-period", "fig-calibration"]) {
         if (id === "fig-source-level" && (await page.getByTestId(id).count()) === 0) continue;
         await expect(page.getByTestId(id)).toBeVisible();

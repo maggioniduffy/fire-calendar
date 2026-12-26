@@ -5,11 +5,13 @@ import { toCsv } from "../../charts/dashboard-scales";
 import { format, periodMonths } from "../../i18n";
 import { useAreaCalendars, useNear } from "../../state/areaCalendars";
 import { NO_VALUE } from "../../state/inspectorModel";
+import { useNotes } from "../../state/notes";
 import { usePrefs, useT } from "../../state/prefs";
 import { DEFAULT_SORT, densityOf, monthValue, nextSort, sortRows, yearValue, type RankRow, type SortKey } from "../../state/ranking";
 import { provinceIdOf, provincesOf } from "../../state/regionPicker";
 import { apiScale } from "../../state/selection";
 import { useSelection } from "../../state/SelectionContext";
+import { NotesBody, NotesButton } from "../Notes";
 
 const COLUMNS: readonly { key: SortKey; label: "province" | "count" | "density" | "ratio" }[] = [
   { key: "name", label: "province" },
@@ -31,6 +33,7 @@ export function RankingCard() {
   const [byYear, setByYear] = useState(false);
   const [sort, setSort] = useState(DEFAULT_SORT);
   const [ref, near] = useNear();
+  const notes = useNotes();
   const scale = apiScale(state.scale);
   const calendars = useAreaCalendars(ids, scale, near);
 
@@ -71,13 +74,14 @@ export function RankingCard() {
         <h2 id="ranking-title" className="dash-chart-title">
           {r.title}
         </h2>
-        {catalog && settled && (
-          <div className="dash-export">
+        <div className="dash-export">
+          <NotesButton state={notes} of={r.title} testId="ranking-notes" />
+          {catalog && settled && (
             <button type="button" className="btn" onClick={exportCsv} aria-label={r.downloadCsv} data-testid="ranking-csv">
               {r.csv}
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </header>
       {!catalog ? (
         <p data-testid="ranking-unavailable">{t.areas.unavailable}</p>
@@ -157,11 +161,13 @@ export function RankingCard() {
               </tbody>
             </table>
           )}
-          <p className="dash-note muted">{format(r.note, { what: byYear ? r.noteYear : r.noteMonth })}</p>
-          {flagged && <p className="dash-note muted">{r.flags}</p>}
         </>
       )}
-      <p className="dash-note muted">{t.areas.caveat}</p>
+      <NotesBody state={notes}>
+        {catalog && <p className="dash-note muted">{format(r.note, { what: byYear ? r.noteYear : r.noteMonth })}</p>}
+        {catalog && flagged && <p className="dash-note muted">{r.flags}</p>}
+        <p className="dash-note muted">{t.areas.caveat}</p>
+      </NotesBody>
     </section>
   );
 }

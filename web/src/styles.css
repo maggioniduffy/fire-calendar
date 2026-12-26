@@ -1074,3 +1074,81 @@ select {
 .rain-source a {
   color: inherit;
 }
+
+/* ---------- Explanations: hidden behind an "i" button (docs/design.md, "Explanations") ---------- */
+
+.notes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.notes-head .card-title,
+.notes-head p {
+  margin: 0;
+}
+
+.notes-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control);
+  height: var(--control);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.notes-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.notes-button path {
+  stroke-width: 2;
+}
+
+.notes-button[aria-expanded="true"] circle {
+  fill: var(--ctrl);
+  stroke: var(--ctrl);
+}
+
+.notes-button[aria-expanded="true"] path {
+  stroke: var(--onctrl);
+}
+
+@media (hover: hover) {
+  .notes-button:hover circle {
+    fill: color-mix(in srgb, transparent 85%, var(--text));
+  }
+
+  .notes-button[aria-expanded="true"]:hover circle {
+    fill: color-mix(in srgb, var(--ctrl) 88%, var(--casing));
+  }
+}
+
+/* The 44 px target may overlap the space around its row: the row keeps the height of its text and the icon its edge. */
+.notes-head .notes-button {
+  justify-items: end;
+  margin-block: -10px;
+}
+
+.notes:not([hidden]) {
+  display: grid;
+  gap: var(--space-2);
+  font-size: 12px;
+}
+
+.notes p {
+  margin: 0;
+}
+
+.source-details[open] {
+  display: grid;
+  gap: var(--space-2);
+}

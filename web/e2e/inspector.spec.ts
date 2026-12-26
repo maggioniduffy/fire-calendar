@@ -47,6 +47,8 @@ test("a month up to 2011 is marked estimated on VIIRS-eq, with the unverified ba
   await expect(page.getByTestId("fig-count")).toContainText(num(s.anomaly.value));
   await expect(page.getByTestId("fig-count")).toContainText("estimado");
   const note = page.getByTestId("estimated-note");
+  await expect(note).toBeHidden();
+  await page.getByTestId("source-details").locator("summary").click();
   await expect(note).toBeVisible();
   await expect(note).toContainText(s.meta.estimated_note_es);
   await expect(page.getByTestId("band-note")).toContainText("Sin verificar");
@@ -80,7 +82,7 @@ test("switching series refetches with the scale and changes the figures", async 
   expect(api.to("/calendar").at(-1)!.body.scale).toBe("modis_eq");
 
   await page.getByTestId("series-viirs_eq").click();
-  await expect(page.getByTestId("estimated-note")).toBeVisible();
+  await expect(page.getByTestId("estimated-note")).toHaveCount(1);
   await expect(page.getByTestId("fig-count")).toContainText(num(viirs.anomaly.value));
 });
 

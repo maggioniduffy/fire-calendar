@@ -3,10 +3,12 @@ import type { CalendarPayload } from "../api/types";
 import { divergingGradient, sequentialGradient } from "../charts/scales";
 import { format, formatNumber } from "../i18n";
 import { hasEarlyViirsEq, modisScale } from "../state/monthStatus";
+import { useNotes } from "../state/notes";
 import { usePrefs, useT } from "../state/prefs";
 import { useSelection } from "../state/SelectionContext";
 import { CalendarGrid, monthName, type CalendarMode } from "./CalendarGrid";
 import { buildGrid } from "./calendarModel";
+import { NotesBody, NotesButton } from "./Notes";
 import "./Calendar.css";
 
 function EnsoLegend({ enso }: { enso: CalendarPayload["enso"] }) {
@@ -51,6 +53,7 @@ export function CalendarStrip() {
   const { theme, lang } = usePrefs();
   const { state, dispatch, data } = useSelection();
   const [mode, setMode] = useState<CalendarMode>("count");
+  const notes = useNotes();
   const grid = useMemo(() => (data.status === "ready" ? buildGrid(data.calendar, data.stats) : null), [data]);
 
   const body = () => {
@@ -72,12 +75,27 @@ export function CalendarStrip() {
     return (
       <>
         <div className="cal-side">
+        <div className="notes-head">
           <h2 className="card-title" id="calendar-title">
             {t.calendar.title}
           </h2>
-        <p className="cal-finding" data-testid="calendar-finding">
-          {finding}
-        </p>
+          <NotesButton state={notes} of={t.calendar.title} testId="calendar-notes" />
+        </div>
+        <NotesBody state={notes}>
+          <p className="cal-finding" data-testid="calendar-finding">
+            {finding}
+          </p>
+          {grid?.hasDrift && modisScale(calendar.scale) && (
+            <p className="cal-legend-note muted" data-testid="legend-drift">
+              {t.status.legendDrift}
+            </p>
+          )}
+          {hasEarlyViirsEq(calendar.scale, calendar.months) && (
+            <p className="cal-legend-note muted" data-testid="legend-early-viirs">
+              {t.status.legendEarlyViirs}
+            </p>
+          )}
+        </NotesBody>
         <div className="segmented" role="group" aria-label={t.calendar.mode}>
           {modes.map((m) => (
             <button
@@ -108,16 +126,6 @@ export function CalendarStrip() {
           {grid?.hasProvisional && (
             <span className="cal-legend-nodata" data-testid="legend-provisional">
               <span className="cal-swatch provisional" aria-hidden="true" /> {t.status.legendProvisional}
-            </span>
-          )}
-          {grid?.hasDrift && modisScale(calendar.scale) && (
-            <span className="cal-legend-note muted" data-testid="legend-drift">
-              {t.status.legendDrift}
-            </span>
-          )}
-          {hasEarlyViirsEq(calendar.scale, calendar.months) && (
-            <span className="cal-legend-note muted" data-testid="legend-early-viirs">
-              {t.status.legendEarlyViirs}
             </span>
           )}
         </div>
