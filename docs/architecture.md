@@ -79,7 +79,7 @@ Refresh: a failed `rain download` (or one longer than `RAIN_TIMEOUT`, 30 min) pr
 goes on with the table that exists; `rain build` still fails on corrupt data; with no table at all the export has
 no rain.
 
-History: `backend/reference/rain` holds the monthly mm of every province and department (about 1 MB, written by
+History: `backend/reference/rain` holds the monthly mm of every province and department (about 2 MB, written by
 `firecal rain freeze` from a full table). `deploy-demo` runs `make data RAIN_ARGS=--after-history`, which downloads only
 the later months, and `publish export` appends them. In the first run on GitHub the CHIRPS server stopped accepting
 connections after 74 files, so the full download cannot be relied on there. A table that covers the whole history is

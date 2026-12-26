@@ -1,6 +1,6 @@
 """Committed monthly rainfall per province and department (`backend/reference/rain`).
 
-The static export only needs the mean of each area, so its history is kept here (about 1 MB) instead of
+The static export only needs the mean of each area, so its history is kept here (about 2 MB) instead of
 downloading every CHIRPS month since 1991 on each deploy: in the first run on GitHub the server stopped
 accepting connections after 74 files. `area_mm.parquet` has one float64 column per area, named by the
 fingerprint of its 0.1 degree cells, and one row per month from `period.start`, with the values of
