@@ -3,10 +3,12 @@ import { getCatalog } from "../../api/staticData";
 import { format } from "../../i18n";
 import { useAreaCalendars, useNear } from "../../state/areaCalendars";
 import { areaOptions, compareSearch, MAX_EXTRA, parseCompare, type CompareParams, type Unit } from "../../state/compare";
+import { useNotes } from "../../state/notes";
 import { useT } from "../../state/prefs";
 import { apiScale } from "../../state/selection";
 import { useSelection } from "../../state/SelectionContext";
 import { AreaPicker } from "./AreaPicker";
+import { NotesBody, NotesButton } from "../Notes";
 import { CompareMonthly, CompareYearly, Marker, type ComparedArea } from "./CompareCharts";
 
 const UNITS: readonly Unit[] = ["count", "km2"];
@@ -22,6 +24,7 @@ export function CompareCard() {
   const current = state.area.kind === "region" ? state.area.id : null;
   const [params, setParams] = useState(() => parseCompare(window.location.search, areas));
   const [ref, near] = useNear();
+  const notes = useNotes();
 
   const extra = params.ids.filter((id) => id !== current).slice(0, MAX_EXTRA);
   const ids = current ? [current, ...extra] : [];
@@ -59,9 +62,12 @@ export function CompareCard() {
   return (
     <>
       <section className="dash-chart areas-card" ref={ref} aria-labelledby="compare-title" data-testid="compare">
-        <h2 id="compare-title" className="dash-chart-title">
-          {c.title}
-        </h2>
+        <header className="dash-chart-head">
+          <h2 id="compare-title" className="dash-chart-title">
+            {c.title}
+          </h2>
+          <NotesButton state={notes} of={c.title} testId="compare-notes" />
+        </header>
         {!catalog ? (
           <p data-testid="compare-unavailable">{t.areas.unavailable}</p>
         ) : !current ? (
@@ -125,10 +131,12 @@ export function CompareCard() {
             )}
           </>
         )}
-        <p className="dash-note muted">{t.areas.caveat}</p>
-        <p className="dash-note muted" data-testid="compare-trend">
-          {c.trend}
-        </p>
+        <NotesBody state={notes}>
+          <p className="dash-note muted">{t.areas.caveat}</p>
+          <p className="dash-note muted" data-testid="compare-trend">
+            {c.trend}
+          </p>
+        </NotesBody>
       </section>
       {extra.length > 0 && loaded.length > 0 && calendars.pending === 0 && (
         <div className="dash-grid areas-grid">

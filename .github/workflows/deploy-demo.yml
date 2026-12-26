@@ -25,8 +25,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # Without a cached rain table the run also downloads CHIRPS since 1991 (about 1.7 GB, bounded to 30 min).
-    timeout-minutes: 120
+    timeout-minutes: 90
     env:
       SITE_URL: https://fire-calendar.pages.dev
     steps:
@@ -45,25 +44,13 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - run: make install
-      # Rain table only (docs/architecture.md): with it `make data` downloads just the new months.
-      - name: Restore the rain table
-        uses: actions/cache/restore@v4
-        with:
-          path: data/interim/rain
-          key: rain-chirps3-v1-${{ github.run_id }}
-          restore-keys: rain-chirps3-v1-
       - name: Data pipeline
         run: |
           test -n "$FIRMS_MAP_KEY" || { echo "::error::FIRMS_MAP_KEY secret missing: the site would have no 2026 months"; exit 1; }
-          make data
+          # Rainfall history is committed (backend/reference/rain): only later months are downloaded.
+          make data RAIN_ARGS=--after-history
         env:
           FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
-      - name: Save the rain table
-        if: hashFiles('data/interim/rain/months/*.parquet') != ''
-        uses: actions/cache/save@v4
-        with:
-          path: data/interim/rain
-          key: rain-chirps3-v1-${{ github.run_id }}
       - name: Static export
         run: make static-export
         env:

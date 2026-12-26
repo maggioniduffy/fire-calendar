@@ -10,6 +10,7 @@ import {
   NO_VALUE,
 } from "../state/inspectorModel";
 import { earlyViirsEq, estimateCase, statusView } from "../state/monthStatus";
+import { useNotes } from "../state/notes";
 import { usePrefs, useT } from "../state/prefs";
 import { useRain } from "../state/RainContext";
 import { useSelection } from "../state/SelectionContext";
@@ -33,6 +34,7 @@ function AreaFigures() {
   const { lang } = usePrefs();
   const { state, data } = useSelection();
   const rain = useRain();
+  const method = useNotes();
   const heading = (month: string) => format(t.inspector.heading, { area: areaName(state.area, t), month });
 
   if (data.status !== "ready" || data.statsPending) {
@@ -64,6 +66,7 @@ function AreaFigures() {
 
   const source = periodMonths(meta.period);
   const estimate = estimateCase(state.scale, model.row);
+  const early = model.row && column !== null && earlyViirsEq(state.scale, model.row.viirs_eq_status, model.row.year, model.row.month);
   const estimatedTag = estimate && <span className="flag">{t.inspector.estimatedTag}</span>;
   // The payload's note describes VIIRS-eq estimated from MODIS only; the other two cases have their own text.
   const estimateText =
@@ -85,9 +88,6 @@ function AreaFigures() {
               {t.status.provisional}
             </span>
           </p>
-          <p className="muted" data-testid="provisional-note">
-            {provisionalNote}
-          </p>
         </div>
       )}
       <div data-testid="area-figures">
@@ -98,6 +98,8 @@ function AreaFigures() {
               <dd className="num" data-testid="fig-count">
                 <span className="lead-value">{formatCount(anomaly.value ?? column, lang)}</span>
                 {estimatedTag}
+                {early && <span className="flag">{t.dashboard.monthly.monthUnverified}</span>}
+                {status.drift && <span className="flag">{t.status.driftTag}</span>}
               </dd>
             </div>
           </dl>
@@ -158,8 +160,38 @@ function AreaFigures() {
       <p className="muted num source-short" data-testid="fig-source-short">
         <Units text={format(t.shortSource, source)} />
       </p>
-      <details className="source-details" data-testid="source-details">
+      <details className="source-details" open={method.open} onToggle={(e) => method.setOpen(e.currentTarget.open)} data-testid="source-details">
         <summary>{t.inspector.details}</summary>
+        {status.provisional && (
+          <p className="muted" data-testid="provisional-note">
+            {provisionalNote}
+          </p>
+        )}
+        {status.drift && (
+          <p className="muted" data-testid="drift-note">
+            {t.status.drift}
+          </p>
+        )}
+        {early && (
+          <p className="muted" data-testid="early-viirs-note">
+            {t.status.earlyViirs}
+          </p>
+        )}
+        {!model.harmonized && (
+          <p className="muted" data-testid="reported-note">
+            {t.inspector.reportedNote}
+          </p>
+        )}
+        {estimate && (
+          <div className="stack" data-testid="estimated-note">
+            <p className="muted">{estimateText}</p>
+            {model.estimated && (
+              <p className="muted" data-testid="band-note">
+                {format(bandText, { note })}
+              </p>
+            )}
+          </div>
+        )}
         <dl className="rows figures">
           <div className="row">
             <dt>{t.inspector.source}</dt>
@@ -194,31 +226,6 @@ function AreaFigures() {
         </dl>
         {rain.status === "ready" && <RainSource rain={rain.rain} />}
       </details>
-      {status.drift && (
-        <p className="muted" data-testid="drift-note">
-          {t.status.drift}
-        </p>
-      )}
-      {model.row && column !== null && earlyViirsEq(state.scale, model.row.viirs_eq_status, model.row.year, model.row.month) && (
-        <p className="muted" data-testid="early-viirs-note">
-          {t.status.earlyViirs}
-        </p>
-      )}
-      {!model.harmonized && (
-        <p className="muted" data-testid="reported-note">
-          {t.inspector.reportedNote}
-        </p>
-      )}
-      {estimate && (
-        <div className="stack" data-testid="estimated-note">
-          <p className="muted">{estimateText}</p>
-          {model.estimated && (
-            <p className="muted" data-testid="band-note">
-              {format(bandText, { note })}
-            </p>
-          )}
-        </div>
-      )}
     </>
   );
 }

@@ -39,7 +39,8 @@ From the project audit of 2026-12-24. Its findings 1, 2, 4, 5 and 6 were fixed i
 All of it was done on 2026-12-25 (SA8.1 to SA8.8 and SA8.3b). Still open:
 
 - LightGBM CVE-2026-92786 has no fixed version (no exposure here: the code loads no model files).
-- The monthly refresh with the publish check has to complete its first run on GitHub.
+- First run with the publish check (2026-12-26): deployed, but CHIRPS stopped answering after 74 files and rainfall went
+  live only to 1997-02. Fixed with a committed history (`backend/reference/rain`) and a rule on its end; to be redeployed.
 - Burned area is a committed table: each new month needs `firecal burned append` with an Earthdata login.
 - The frozen NOAA-20 to MODIS factor over-predicts August and September (`reports/08/SA8.4.md`).
 

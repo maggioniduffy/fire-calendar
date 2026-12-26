@@ -50,11 +50,11 @@ export function MonthlyChart({ cal, source, earlyViirs, wide }: Props) {
     rows: series.map((p) => [p.key, p.value, p.status, p.lo, p.hi, p.lo === null ? null : p.bandVerified, p.modisReported, p.viirsReported]),
   };
 
-  const legendItems: LegendItem[] = [{ label: `${d.harmonized} (${t.dashboard.seriesNames[cal.scale]})`, swatch: "sw-harmonized" }];
-  if (hasEstimated) legendItems.push({ label: d.estimated, swatch: "sw-estimated" });
+  const legendItems: LegendItem[] = [{ label: t.dashboard.seriesNames[cal.scale], swatch: "sw-harmonized" }];
+  if (hasEstimated) legendItems.push({ label: d.estimated, swatch: "sw-estimated", kind: "dashed" });
   if (hasProvisional) legendItems.push({ label: t.status.chartProvisional, swatch: "sw-provisional", kind: "point" });
   if (hasBand) legendItems.push({ label: unverified ? `${d.band} (${d.bandUnverified})` : d.band, swatch: "sw-band" });
-  if (hasModis) legendItems.push({ label: d.modisReported, swatch: "sw-modis" });
+  if (hasModis) legendItems.push({ label: d.modisReported, swatch: "sw-modis", kind: "dashed" });
   if (hasViirs) legendItems.push({ label: d.viirsReported, swatch: "sw-viirs" });
 
   const hovered: MonthPoint | undefined =

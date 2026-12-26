@@ -4,7 +4,7 @@ import { useT } from "../state/prefs";
 import { useSelection } from "../state/SelectionContext";
 import { departmentsOf, provinceIdOf, provincesOf } from "../state/regionPicker";
 
-/** Static mode (SA7.2) area choice: province and department selects, plus the note that custom areas need the local app. */
+/** Static mode (SA7.2) area choice: province and department selects. */
 export function RegionPicker({ onChoose }: { onChoose: () => void }) {
   const t = useT();
   const { state, dispatch } = useSelection();
@@ -49,9 +49,6 @@ export function RegionPicker({ onChoose }: { onChoose: () => void }) {
           ))}
         </select>
       </div>
-      <p className="muted" data-testid="custom-area-note">
-        {t.area.customNote}
-      </p>
     </div>
   );
 }

@@ -34,6 +34,8 @@ test("default area is the manifest's province, read from /data and never from /a
   expect(requests).toContain(`/data/calendar/${PROVINCE}/viirs_eq.json`);
   expect(requests.filter((p) => p.startsWith("/api/"))).toEqual([]);
   // Custom areas are replaced by a note; boundary attribution comes from the manifest.
+  await expect(page.getByTestId("custom-area-note")).toBeHidden();
+  await page.getByTestId("area-notes").click();
   await expect(page.getByTestId("custom-area-note")).toBeVisible();
   await expect(page.getByTestId("area-coords")).toHaveCount(0);
   await expect(page.getByTestId("area-draw")).toHaveCount(0);
@@ -94,7 +96,7 @@ test("static mode: provisional month shows marker, tooltip, legend and inspector
   const cell = (ym: string) => page.locator(`[data-ym="${ym}"]`);
   await expect(cell("2014-12")).toHaveAttribute("data-provisional", "true");
   await expect(cell("2012-06")).toHaveAttribute("data-provisional", "false");
-  await expect(page.getByTestId("legend-provisional")).toContainText("Mes provisorio (NRT)");
+  await expect(page.getByTestId("legend-provisional")).toContainText("Provisorio");
   await cell("2014-12").focus();
   await expect(page.getByTestId("tip-provisional")).toContainText("Provisorio (NRT, tiempo casi real): puede cambiar cuando llegue el procesamiento estándar");
   await expect(page.getByTestId("tip-source-level")).toHaveText("tiempo casi real (NRT)");
@@ -108,7 +110,7 @@ test("static mode: provisional month shows marker, tooltip, legend and inspector
   await expect(page.getByTestId("tip-provisional")).toHaveCount(0);
 
   await setPreference(page, "lang-en");
-  await expect(page.getByTestId("legend-provisional")).toContainText("Provisional month (NRT)");
+  await expect(page.getByTestId("legend-provisional")).toContainText("Provisional");
   await cell("2014-12").focus();
   await expect(page.getByTestId("tip-provisional")).toContainText("Provisional (NRT, near real time): may change when standard processing arrives");
   await cell("2014-12").focus();

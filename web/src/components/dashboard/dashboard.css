@@ -113,7 +113,7 @@
 }
 
 .dash-readout {
-  min-height: 2.8em;
+  min-height: 1.4em;
 }
 
 .dash-error {
@@ -295,7 +295,9 @@
   fill: var(--text);
 }
 .sw-estimated {
-  fill: var(--muted);
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
 }
 .sw-band {
   fill: var(--muted);
@@ -309,7 +311,9 @@
   stroke-width: 1.5;
 }
 .sw-modis {
-  fill: var(--dash-modis);
+  stroke: var(--dash-modis);
+  stroke-width: 2;
+  stroke-dasharray: 2 3;
 }
 .sw-viirs {
   fill: var(--dash-viirs);

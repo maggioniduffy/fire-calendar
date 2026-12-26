@@ -205,7 +205,9 @@ def download(
         if not hasattr(local, "c"):
             factory = client_factory or (
                 lambda: httpx.Client(
-                    follow_redirects=True, timeout=180, headers={"Accept-Encoding": "identity"}
+                    follow_redirects=True,
+                    timeout=httpx.Timeout(180, connect=20),
+                    headers={"Accept-Encoding": "identity"},
                 )
             )
             local.c = factory()

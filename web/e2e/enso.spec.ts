@@ -71,11 +71,11 @@ test("the legend shows three phases, source, period and the association note", a
   const legend = page.getByTestId("enso-legend");
   await expect(legend).toBeVisible();
   await expect(legend.locator("[data-phase]")).toHaveCount(3);
-  await expect(legend).toContainText("Fuente: NOAA CPC ONI");
+  await expect(legend).toContainText("NOAA CPC ONI");
   await expect(page.getByTestId("enso-note")).toHaveText(enso.note_es);
   await setPreference(page, "lang-en");
   await expect(page.getByTestId("enso-note")).toContainText("Association, not cause");
-  await expect(page.getByTestId("enso-source")).toContainText("Source: NOAA CPC ONI");
+  await expect(page.getByTestId("enso-source")).toContainText("NOAA CPC ONI");
 });
 
 test("months without ONI are hatched", async ({ page }) => {

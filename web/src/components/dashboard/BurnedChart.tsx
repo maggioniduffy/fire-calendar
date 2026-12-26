@@ -57,7 +57,7 @@ function Bars({ payload, cal }: { payload: BurnedPayload; cal: CalendarPayload }
   const link = useMonthLink();
   const series = useMemo(() => points(payload, cal), [payload, cal]);
   const note = lang === "es" ? payload.meta.note_es : payload.meta.note_en;
-  const short = format(d.source, { start: payload.period.start, end: payload.period.end, years: payload.meta.median_years });
+  const short = format(d.source, { start: payload.period.start, end: payload.period.end });
   const source = { short, full: `${payload.meta.source} · doi:${payload.meta.doi} · ${short}. ${note}` };
 
   const csv = {

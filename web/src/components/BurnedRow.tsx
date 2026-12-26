@@ -1,9 +1,11 @@
 import { useBurned } from "../api/burned";
 import { format } from "../i18n";
 import { burnedMonth, formatKm2, formatShare, medianOf } from "../state/burnedModel";
+import { useNotes } from "../state/notes";
 import { usePrefs, useT } from "../state/prefs";
 import { toRequest } from "../state/selection";
 import { useSelection } from "../state/SelectionContext";
+import { NotesBody, NotesButton } from "./Notes";
 
 /** Inspector block (SA8.7): burned area of the chosen month and its median, apart from the hot-spot figures. */
 export function BurnedRow() {
@@ -13,6 +15,7 @@ export function BurnedRow() {
   const { state } = useSelection();
   const data = useBurned(toRequest(state));
   const month = state.month;
+  const notes = useNotes();
 
   const shell = (body: React.ReactNode, stateName: string) => (
     <div className="burned-row" data-testid="burned-row" data-state={stateName}>
@@ -73,12 +76,18 @@ export function BurnedRow() {
           {status}
         </p>
       )}
-      <p className="muted num source-short" data-testid="burned-source">
-        {format(b.source, { start: p.period.start, end: p.period.end, years: p.meta.median_years })}
-      </p>
-      <p className="muted" data-testid="burned-caveat">
-        {b.caveat}
-      </p>
+      <div className="notes-head">
+        <p className="muted num source-short" data-testid="burned-source">
+          {format(b.source, { start: p.period.start, end: p.period.end })}
+        </p>
+        <NotesButton state={notes} of={b.row} testId="burned-notes" />
+      </div>
+      <NotesBody state={notes}>
+        <p className="muted" data-testid="burned-caveat">
+          {b.caveat}
+        </p>
+        <p className="muted">{format(b.medianYears, { years: p.meta.median_years })}</p>
+      </NotesBody>
     </>,
     m.state,
   );

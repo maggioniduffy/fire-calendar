@@ -1,0 +1,14 @@
+{
+ "source": "CHIRPS v3.0 monthly, final product (Climate Hazards Center, UC Santa Barbara)",
+ "license": "CC BY 4.0",
+ "doi": "10.15780/G2JQ0P",
+ "url": "https://www.chc.ucsb.edu/data/chirps3",
+ "units": "mm per month, mean over the area",
+ "period": {
+  "start": "1991-01",
+  "end": "2026-11"
+ },
+ "areas": 513,
+ "created": "2026-12-26T00:56:04+00:00",
+ "sha256": "39c44db806195cfd0d9cebee5ec5cee718e580fb72cadf422ff8630d26c19968"
+}

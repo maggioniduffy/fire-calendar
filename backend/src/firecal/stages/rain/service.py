@@ -1,5 +1,7 @@
 """Rainfall payload of an area: the same function serves the API and the static export."""
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -8,6 +10,9 @@ from firecal.stages.calendar.area import PRESETS, AreaSpec
 from firecal.stages.calendar.service import AreaTooSmallError, cell_centers_in, fmt_ym
 from firecal.stages.rain.spi import REF_YEARS, spi
 from firecal.stages.rain.table import NCOLS, RainTable, cell_index
+
+if TYPE_CHECKING:
+    from firecal.stages.rain.history import ExtendedRain
 
 WINDOWS = (3, 6)
 NOTE_ES = (
@@ -54,7 +59,7 @@ def _numbers(a: np.ndarray, digits: int) -> list[float | None]:
     return [round(float(v), digits) if np.isfinite(v) else None for v in a]
 
 
-def period(table: RainTable) -> dict:
+def period(table: "RainTable | ExtendedRain") -> dict:
     return {"start": fmt_ym(table.start), "end": fmt_ym(table.end)}
 
 
@@ -71,8 +76,8 @@ def meta() -> dict:
     }
 
 
-def payload_for_cells(table: RainTable, lat: np.ndarray, lon: np.ndarray) -> dict:
-    mm = area_rain(table, lat, lon)
+def payload_for_cells(table: "RainTable | ExtendedRain", lat: np.ndarray, lon: np.ndarray) -> dict:
+    mm = area_rain(table, lat, lon) if isinstance(table, RainTable) else table.area_mm(lat, lon)
     out = {"meta": meta(), "n_cells": len(lat), "period": period(table), "mm": _numbers(mm, 1)}
     for window in WINDOWS:
         r = spi(mm, table.first_index, window)

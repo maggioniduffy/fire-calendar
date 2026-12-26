@@ -44,7 +44,7 @@ function Chart({ cal, rain }: { cal: CalendarPayload; rain: RainPayload }) {
   const afterEnd = rows.some((r) => r.afterEnd);
 
   const source = {
-    short: format(d.short, { start: rain.period.start, end: rain.period.end, reference: rain.meta.reference, license: rain.meta.license }),
+    short: format(d.short, { start: rain.period.start, end: rain.period.end, reference: rain.meta.reference }),
     full: `${t.rain.source}: ${rain.meta.source} · ${rain.period.start} – ${rain.period.end} · ${t.rain.reference} ${rain.meta.reference} · ${rain.meta.license} · DOI ${rain.meta.doi}. ${lang === "en" ? rain.meta.note_en : rain.meta.note_es}`,
   };
   const csv = {
@@ -90,7 +90,7 @@ function Chart({ cal, rain }: { cal: CalendarPayload; rain: RainPayload }) {
               {format(d.until, { end: rain.period.end })}
             </p>
           )}
-          <p className="dash-note muted">{lang === "en" ? rain.meta.note_en : rain.meta.note_es}</p>
+          <p className="dash-note muted">{lang === "en" ? rain.meta.note_en : rain.meta.note_es} {rain.meta.license}.</p>
         </>
       }
     >
