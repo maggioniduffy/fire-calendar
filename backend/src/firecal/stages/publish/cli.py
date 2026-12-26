@@ -13,6 +13,7 @@ from firecal.stages.publish import boundaries as bnd
 from firecal.stages.publish.areas import build_areas
 from firecal.stages.publish.check import run_check
 from firecal.stages.publish.export import PreloadedStore, export_static
+from firecal.stages.rain import history as rain_history
 from firecal.stages.rain import table as rain_table
 
 publish_app = typer.Typer(no_args_is_help=True, help="Static export for the online demo (SA7.2).")
@@ -64,11 +65,10 @@ def export_cmd(
         typer.echo(f"no frozen area bands for {version}: every area band is exported as unverified")
     enso_path = enso_io.default_path()
     enso = enso_io.read_enso(enso_path) if enso_path.exists() else None
-    rain = None
-    if rain_table.read_index(rain_table.default_dir()):  # an empty table is no table
-        rain = rain_table.load()
-    else:
-        typer.echo("rain table not built (`firecal rain build`): no rain files in this export")
+    built_rain = bool(rain_table.read_index(rain_table.default_dir()))  # an empty table is no table
+    rain = rain_history.combine(rain_history.load(), rain_table.load() if built_rain else None)
+    if rain is None:
+        typer.echo("no rainfall history and no rain table: no rain files in this export")
     burned = None
     if (burned_table.default_dir() / burned_table.PROVENANCE).exists():
         burned = burned_table.load()

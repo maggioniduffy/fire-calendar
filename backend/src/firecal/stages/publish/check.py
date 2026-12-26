@@ -27,6 +27,8 @@ PROVINCE_ABS_TOL = 20.0  # hot spots; a province fails only above both tolerance
 NEW_MONTH_MAX_RATIO = 3.0
 # Rainfall history (SA8.5): the relative tolerances above; a province fails only above 5 % and 5 mm.
 RAIN_PROVINCE_ABS_TOL_MM = 5.0
+# CHIRPS final takes about a month: rainfall that ends further behind the calendar is a truncated table.
+RAIN_MAX_LAG_MONTHS = 6
 MAX_FILES = 20_000
 MAX_FILE_BYTES = 25_000_000
 
@@ -394,7 +396,13 @@ def rule_rain_files(read_new: Reader, new: Side) -> Result:
 
 
 def rule_rain(read_new: Reader, read_pub: Reader, new: Side, pub: Side) -> Result:
-    """Rainfall that is live must stay, not go back and keep its history."""
+    """Rainfall must reach the present; once live it must stay, not go back and keep its history."""
+    if new.rain is not None and new.end - new.rain[1] > RAIN_MAX_LAG_MONTHS:
+        return Result(
+            "Rain",
+            "FAIL",
+            f"rainfall ends in {month_label(new.rain[1])}, more than {RAIN_MAX_LAG_MONTHS} months behind",
+        )
     if pub.rain is None:
         what = "rainfall is added" if new.rain else "no rainfall on either side"
         return Result("Rain", "PASS", what)

@@ -133,3 +133,10 @@ def test_unreadable_published_rain_fails_closed_over_http(trees):
     client = httpx.Client(transport=httpx.MockTransport(handler))
     report = chk.run_check(new, BASE_URL, client=client, backoff=0)
     assert failed(report) == {"Rain"}
+
+
+@pytest.mark.parametrize("published", [True, False])
+def test_truncated_rain_fails_even_the_first_time(tmp_path, published):
+    new = add_rain(make_tree(tmp_path / "new"), end="2024-06")  # the calendar ends in 2025
+    pub = make_tree(tmp_path / "pub")
+    assert failed(run(new, add_rain(pub, end="2024-05") if published else pub)) == {"Rain"}

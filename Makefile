@@ -30,6 +30,8 @@ web:
 CALIBRATION ?= sf-2026.11.2
 # Bound of the CHIRPS download, so that an outage never stops the refresh (SA8.5).
 RAIN_TIMEOUT ?= 30m
+# `--after-history` downloads only the months after backend/reference/rain: enough for the static export.
+RAIN_ARGS ?=
 
 # Full data pipeline (FIRMS, NOAA CPC ONI, harmonized series, CHIRPS rainfall). Heavy: see README for the memory cap.
 # Months after the per-country files (2026 on) come from the FIRMS area API and need FIRMS_MAP_KEY; without it
@@ -41,7 +43,7 @@ data:
 			&& uv run firecal firms nrt-mask && uv run firecal firms completeness; \
 	else echo "FIRMS_MAP_KEY not set: area API skipped, the series ends with the per-country files"; fi
 	cd backend && uv run firecal firms grid && uv run firecal series build --version $(CALIBRATION)
-	cd backend && timeout $(RAIN_TIMEOUT) uv run firecal rain download || { \
+	cd backend && timeout $(RAIN_TIMEOUT) uv run firecal rain download $(RAIN_ARGS) || { \
 		msg="CHIRPS download failed or took more than $(RAIN_TIMEOUT): continuing with the rain table that exists"; \
 		echo "WARNING: $$msg"; if [ -n "$$GITHUB_ACTIONS" ]; then echo "::warning::$$msg"; fi; }
 	cd backend && uv run firecal rain build

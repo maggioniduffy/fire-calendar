@@ -79,12 +79,14 @@ Refresh: a failed `rain download` (or one longer than `RAIN_TIMEOUT`, 30 min) pr
 goes on with the table that exists; `rain build` still fails on corrupt data; with no table at all the export has
 no rain.
 
-CI (`deploy-demo`): caches `data/interim/rain` only, so `make data` downloads just the new months. It restores with
-`actions/cache/restore` (`path: data/interim/rain`, `key: rain-chirps3-v1-${{ github.run_id }}`,
-`restore-keys: rain-chirps3-v1-`) before `make data` and saves with `actions/cache/save` under the same path and key
-after it. With no cache the first run downloads every month since 1991 (about 1.7 GB).
+History: `backend/reference/rain` holds the monthly mm of every province and department (about 1 MB, written by
+`firecal rain freeze` from a full table). `deploy-demo` runs `make data RAIN_ARGS=--after-history`, which downloads only
+the later months, and `publish export` appends them. In the first run on GitHub the CHIRPS server stopped accepting
+connections after 74 files, so the full download cannot be relied on there. A table that covers the whole history is
+used as it is. Run `freeze` again after a boundary change, and about once a year to keep the download short.
 
-`firecal publish check` reads the rain too. Rule `Rain`: rainfall that is live must still be there, must not end
+`firecal publish check` reads the rain too. Rule `Rain`: rainfall must end at most 6 months
+before the calendar (a truncated table is not published); once live it must still be there, must not end
 earlier or start in another month, and at least 12 months before the published end a province may not differ by more
 than 5 % and 5 mm, nor the total of the provinces by more than 1 %; no published value may vanish. Rule `Rain files`
 (never waived): when the manifest announces rain, every area has a file with finite, non-negative values.
