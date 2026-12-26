@@ -141,7 +141,7 @@ export function CompareCard() {
       </section>
       {extra.length > 0 && loaded.length > 0 && calendars.pending === 0 && (
         <div className="dash-grid areas-grid">
-          <CompareMaps areas={loaded} scale={scale} unit={params.unit} />
+          <CompareMaps areas={loaded} scale={scale} unit={params.unit} active={near} />
           <CompareMonthly areas={loaded} scale={scale} unit={params.unit} />
           <CompareYearly areas={loaded} scale={scale} unit={params.unit} />
         </div>

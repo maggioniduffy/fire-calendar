@@ -267,7 +267,8 @@ thousands, in both languages. Google Fonts in
 - Keyboard: arrows resize (16 px and 24 px), stopping at the minimum before closing; Page Up / Page Down take bigger
   steps; Home closes, End maximizes. Enter or double click closes the panel, or opens it at its last size.
   `aria-valuemin` is 0 and `aria-valuenow` is 0 when closed.
-- Each size is stored in `localStorage` (`fire-calendar:left-width`, `fire-calendar:calendar-height`; 0 is closed);
+- Each size is stored in `localStorage` (`fire-calendar:left-width`, `fire-calendar:calendar-height`; 0 is closed), and the last open
+  size next to it (`:open`);
   invalid or missing values fall back to the default. Narrow screens ignore a stored closed state.
 - On wide screens the page itself never scrolls; only the panels do.
 
